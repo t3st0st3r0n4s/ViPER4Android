@@ -70,11 +70,22 @@ external preset application in both states, exact effect settings matching,
 and retention of the persisted master preference. The original preset and
 master state were restored. Master preference was independently checked in
 DataStore; this is not direct DSP readback.
-Remaining tests include concurrent native and external operations,
-device transitions during persistence, ViewModel lifecycle transitions,
-and remaining observer delivery scenarios must be checked.
-External request serialization and target-device snapshot persistence have
-source-level fixes but require concurrent-operation qualification. The headless path no longer writes DataStore. The native UI path still
-uses both stores; concurrent UI edits and device transitions remain
-qualification gaps.
-The API deliberately does not start a stopped audio service.
+[Run 46306967680](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46306967680)
+used a separately signed instrumentation client with two concurrent worker
+threads and native UI confirmation actions. Three simultaneous external
+request pairs and three native/external overlap attempts passed: both
+external calls in each pair were accepted, the external call in each
+native overlap attempt was accepted, and the resulting state matched
+one complete preset. The original preset was restored and verified.
+This is a bounded concurrency qualification, not proof of all internal
+interleavings, concurrent arbitrary edits, or device changes mid-write.
+
+[Run 46306819120](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46306819120)
+found only built-in speaker, earpiece and telephony outputs, with the
+speaker active. Audio-device transition and target-profile isolation
+tests require a second real media output. Concurrent device transitions
+during persistence remain unqualified. The headless path does not write
+DataStore; the native UI path still uses both stores.
+Observer delivery when the external process is absent belongs to standalone
+client qualification. The API deliberately does not start a stopped
+audio service; native startup behavior is unchanged.
