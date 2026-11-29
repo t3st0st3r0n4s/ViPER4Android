@@ -452,18 +452,6 @@ suspend fun saveEffectPrefs(
     }
 }
 
-// Shared preset-loading operation for UI and service callers.
-internal suspend fun loadPresetEffects(
-    repository: ViperRepository,
-    id: Long,
-    updateState: suspend (JSONObject) -> EffectState?,
-): EffectState? {
-    val preset = repository.getPresetById(id) ?: return null
-    val state = updateState(JSONObject(preset.settingsJson)) ?: return null
-    saveEffectPrefs(repository, state)
-    return state
-}
-
 const val PRESET_SCHEMA_VERSION = 2.1
 private const val PREF_DSP_RAW_PARAMS_MIGRATED = "dsp_raw_params_migrated"
 private const val KEY_SCHEMA_VERSION = "schemaVersion"
