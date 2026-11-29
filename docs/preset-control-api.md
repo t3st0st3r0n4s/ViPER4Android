@@ -29,8 +29,13 @@ a client whose process is absent.
 
 ## Qualification status
 
-This implementation is not yet a release candidate. Build and device tests
-are pending. In particular, concurrent native and external operations,
+This implementation is not yet a release candidate. The minified release build of
+`36f604768ac83b3c5fe77099df1b83f3cd8bff42` passed in [run 46301462291](https://github.com/t3st0st3r0n4s/ViPER4Android/actions/runs/46301462291).
+An independently signed client on Galaxy S24 FE (SM-S721B, Android 15)
+verified permission denial/grant, preset retrieval, live state/device ID,
+JSON 2.1 and invalid/unknown preset rejection in [run 46303721740](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46303721740).
+Complete preset payload validation and valid apply tests remain pending.
+In particular, concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
 External request serialization, target-device snapshot persistence and
