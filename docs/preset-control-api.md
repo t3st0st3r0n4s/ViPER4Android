@@ -34,7 +34,11 @@ This implementation is not yet a release candidate. The minified release build o
 An independently signed client on Galaxy S24 FE (SM-S721B, Android 15)
 verified permission denial/grant, preset retrieval, live state/device ID,
 JSON 2.1 and invalid/unknown preset rejection in [run 46303721740](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46303721740).
-Complete preset payload validation and valid apply tests remain pending.
+[Run 46303968544](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46303968544)
+verified all three saved preset records, schema 2.1, valid apply with a
+native UI binding present, matching effect settings and observer invalidation.
+The original matching preset was restored and checked. Headless apply was
+not executed because the native UI binding persisted after Back.
 In particular, concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
