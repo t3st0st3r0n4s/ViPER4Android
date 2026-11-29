@@ -37,8 +37,16 @@ JSON 2.1 and invalid/unknown preset rejection in [run 46303721740](https://githu
 [Run 46303968544](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46303968544)
 verified all three saved preset records, schema 2.1, valid apply with a
 native UI binding present, matching effect settings and observer invalidation.
-The original matching preset was restored and checked. Headless apply was
-not executed because the native UI binding persisted after Back.
+The original matching preset was restored and checked. The initial headless
+test was blocked by a harness predicate counting MasterTileService bindings.
+[Run 46304370015](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46304370015)
+confirmed that the no-history launch destroyed MainActivity and removed the
+ViperService UI binding while leaving the foreground service running.
+[Run 46304421747](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46304421747)
+passed headless preset application, observer invalidation, exact effect
+settings matching, unchanged device ID, persistence after reopening the UI,
+and restoration of the original preset. These tests qualify the application
+state contract, not direct DSP parameter readback.
 In particular, concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
