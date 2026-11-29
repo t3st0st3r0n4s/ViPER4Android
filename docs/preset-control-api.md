@@ -102,3 +102,11 @@ DataStore; the native UI path still uses both stores.
 Observer delivery when the external process is absent belongs to standalone
 client qualification. The API deliberately does not start a stopped
 audio service; native startup behavior is unchanged.
+
+## Minimality review (2026-11-29)
+
+The clean-upstream [shared preset operation experiment](https://github.com/t3st0st3r0n4s/ViPER4Android/tree/experiment/shared-preset-operation) was rejected by the user: it increased the application diff from +275/-8 to +291/-13 and changed an additional upstream file (EffectPrefs), master-toggle handling and native profile persistence. It was not deployed.
+
+A follow-up source review found that the existing service state-provider reference is deliberately cleared by upstream's Quick Settings master handler. Removing the API's retained reference without changing that behavior would lose access to current UI edits after a master toggle. Removing the native preset loader would instead require a new mechanism to synchronize the editable ViewModel state and its delayed writes/background profile saves. The service's headless operation remains necessary because upstream does not expose a native service preset loader. Replacing temporary Android service binding with a process-global service instance would shorten provider boilerplate but change lifecycle ownership and is not a justified simplification. The existing provider binding is retained.
+
+No further production code change is proposed on the evidence available. Retain the qualified API as the integration baseline, without claiming that the internal implementation is mathematically minimal or that untested race cases are closed. The next development stage is standalone widget extraction; revisit the API only for a demonstrated integration gap or a demonstrably less invasive design. P02 edge-case qualification remains open.
