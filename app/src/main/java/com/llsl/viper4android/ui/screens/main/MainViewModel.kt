@@ -1428,13 +1428,13 @@ class MainViewModel
                         audioOutputDetector.activeDevice.value.id == expectedDeviceId)
 
             if (!deviceMatches()) return false
-            if (expectedDeviceId != null) {
-                // Do not let pending slider writes overwrite an externally loaded preset.
-                val pending = persistJobs.filterKeys { it != Effects.masterEnable.prefKey }.values.toList()
-                pending.forEach { it.cancel() }
-                pending.forEach { it.join() }
-            }
             loadPresetEffects(repository, id) { json ->
+                if (!deviceMatches()) return@loadPresetEffects null
+                if (expectedDeviceId != null) {
+                    // Drain pending effect writes only after the preset is found.
+                    val pending = persistJobs.filterKeys { it != Effects.masterEnable.prefKey }.values.toList()
+                    pending.forEach { it.join() }
+                }
                 if (!deviceMatches()) return@loadPresetEffects null
                 uiState.update { deserializeEffectPrefs(json, it) }
                 uiState.value
