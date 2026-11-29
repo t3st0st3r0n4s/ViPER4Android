@@ -2,6 +2,8 @@ name: Standalone widget build
 on:
   push:
     branches: [feature/standalone-preset-widget]
+  pull_request:
+    branches: [feature/standalone-preset-widget]
   workflow_dispatch:
 permissions:
   contents: read
