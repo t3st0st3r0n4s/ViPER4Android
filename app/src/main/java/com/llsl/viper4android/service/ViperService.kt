@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.llsl.viper4android.R
 import com.llsl.viper4android.SERVICE_CHANNEL_ID
+import com.llsl.viper4android.api.PresetControlProvider
 import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.audio.AudioOutputDetector
 import com.llsl.viper4android.audio.AudioSessionMonitor
@@ -234,6 +235,7 @@ class ViperService : LifecycleService() {
                     currentServiceDeviceId = device.id
                     lastUiState = null
                     reapplyForDevice(device)
+                    PresetControlProvider.notifyChanged(this@ViperService)
                 }
             }
         }
@@ -309,6 +311,7 @@ class ViperService : LifecycleService() {
             currentServiceDeviceId != device.id || presetLoader != null
         ) return false
         dispatchFullState(state)
+        PresetControlProvider.notifyChanged(this)
         return true
     }
 
@@ -372,6 +375,7 @@ class ViperService : LifecycleService() {
         releaseAllSessions()
         FileLogger.i("Service", "Service destroyed")
         super.onDestroy()
+        PresetControlProvider.notifyChanged(this)
     }
 
     private fun startSessionMonitor() {
