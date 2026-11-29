@@ -12,7 +12,6 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
-import androidx.core.os.bundleOf
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
@@ -64,12 +63,12 @@ class PresetControlProvider : ContentProvider() {
                     "get_presets" -> getPresets(app)
                     "get_state" -> withService(app) { service ->
                         service.currentPresetState()?.let { state ->
-                            bundleOf(
-                                "settingsJson" to serializeEffectPrefs(state).toString(),
-                                "deviceId" to state.activeDeviceId,
-                            )
+                            Bundle().apply {
+                                putString("settingsJson", serializeEffectPrefs(state).toString())
+                                putString("deviceId", state.activeDeviceId)
+                            }
                         }
-                    } ?: bundleOf("error" to "Live state unavailable")
+                    } ?: Bundle().apply { putString("error", "Live state unavailable") }
                     "apply_preset" -> applyPreset(app, arg)
                     else -> throw IllegalArgumentException("Unknown method: $method")
                 }
@@ -91,16 +90,21 @@ class PresetControlProvider : ContentProvider() {
                     .put("settingsJson", preset.settingsJson),
             )
         }
-        return bundleOf("presets" to rows.toString())
+        return Bundle().apply { putString("presets", rows.toString()) }
     }
 
     private suspend fun applyPreset(app: Context, arg: String?): Bundle {
         val id = arg?.toLongOrNull()?.takeIf { it > 0 }
-            ?: return bundleOf("accepted" to false, "error" to "Invalid preset ID")
+            ?: return applyResult(false, "Invalid preset ID")
         val applied = applyMutex.withLock { withService(app) { it.applyPreset(id) } } == true
-        return if (applied) bundleOf("accepted" to true)
-        else bundleOf("accepted" to false, "error" to "Preset or live state unavailable")
+        return applyResult(applied, if (applied) null else "Preset or live state unavailable")
     }
+
+    private fun applyResult(accepted: Boolean, error: String?): Bundle =
+        Bundle().apply {
+            putBoolean("accepted", accepted)
+            if (error != null) putString("error", error)
+        }
 
     private suspend fun <T> withService(app: Context, block: suspend (ViperService) -> T): T? =
         withContext(Dispatchers.Main.immediate) {
