@@ -43,6 +43,7 @@ import com.llsl.viper4android.effect.PRESET_SCHEMA_VERSION
 import com.llsl.viper4android.effect.StringPref
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
+import com.llsl.viper4android.effect.loadPresetEffects
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
@@ -168,6 +169,7 @@ class MainViewModel
                     viperService = localBinder.service
                     serviceBound = true
                     viperService?.setStateProvider { uiState.value }
+                    viperService?.setPresetLoader(::loadPresetInternal)
                     queryDriverStatus()
                 }
 
@@ -205,6 +207,7 @@ class MainViewModel
 
         override fun onCleared() {
             runBlocking(Dispatchers.IO) { saveCurrentDeviceSettings() }
+            viperService?.clearPresetLoader()
             audioOutputDetector.stop()
             if (serviceBound) {
                 getApplication<Application>().unbindService(serviceConnection)
@@ -1415,13 +1418,31 @@ class MainViewModel
         }
 
         fun loadPreset(id: Long) {
-            viewModelScope.launch {
-                val preset = repository.getPresetById(id) ?: return@launch
-                val json = JSONObject(preset.settingsJson)
-                uiState.update { deserializeEffectPrefs(json, it) }
-                saveEffectPrefs(repository, uiState.value)
-                dispatchFullState()
+            viewModelScope.launch { loadPresetInternal(id) }
+        }
+
+        private suspend fun loadPresetInternal(id: Long, expectedDeviceId: String? = null): Boolean {
+            fun deviceMatches() =
+                expectedDeviceId == null ||
+                    (uiState.value.activeDeviceId == expectedDeviceId &&
+                        audioOutputDetector.activeDevice.value.id == expectedDeviceId)
+
+            if (!deviceMatches()) return false
+            if (expectedDeviceId != null) {
+                // Do not let pending slider writes overwrite an externally loaded preset.
+                val pending = persistJobs.filterKeys { it != Effects.masterEnable.prefKey }.values.toList()
+                pending.forEach { it.cancel() }
+                pending.forEach { it.join() }
             }
+            loadPresetEffects(repository, id) { json ->
+                if (!deviceMatches()) return@loadPresetEffects null
+                uiState.update { deserializeEffectPrefs(json, it) }
+                uiState.value
+            } ?: return false
+            if (!deviceMatches()) return false
+            dispatchFullState()
+            if (expectedDeviceId != null) saveCurrentDeviceSettings()
+            return true
         }
 
         fun deletePreset(id: Long) {
