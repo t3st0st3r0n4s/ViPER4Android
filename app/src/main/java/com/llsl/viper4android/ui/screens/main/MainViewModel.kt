@@ -1012,8 +1012,7 @@ class MainViewModel
             }
         }
 
-        private suspend fun saveCurrentDeviceSettings() {
-            val state = uiState.value
+        private suspend fun saveCurrentDeviceSettings(state: EffectState = uiState.value) {
             val deviceId = state.activeDeviceId.ifEmpty { return }
             val json = serializeEffectPrefs(state).toString()
             val existing = repository.getDeviceSettings(deviceId)
@@ -1450,7 +1449,7 @@ class MainViewModel
                         audioOutputDetector.activeDevice.value.id == expectedDeviceId)
 
             if (!deviceMatches()) return false
-            loadPresetEffects(repository, id) { json ->
+            val state = loadPresetEffects(repository, id) { json ->
                 if (!deviceMatches()) return@loadPresetEffects null
                 if (expectedDeviceId != null) {
                     // Drain pending effect writes only after the preset is found.
@@ -1461,9 +1460,11 @@ class MainViewModel
                 uiState.update { deserializeEffectPrefs(json, it) }
                 uiState.value
             } ?: return false
-            if (!deviceMatches()) return false
-            dispatchFullState()
-            if (expectedDeviceId != null) saveCurrentDeviceSettings()
+            if (expectedDeviceId != null) {
+                // Persist the selected device's snapshot, not a later UI/device state.
+                saveCurrentDeviceSettings(state)
+            }
+            if (deviceMatches()) dispatchFullState()
             return true
         }
 
