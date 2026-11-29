@@ -89,9 +89,15 @@ and identification of matching saved presets for both profiles.
 No preset mutation was reached. The Google speaker does not automatically
 reconnect after adapter cycling; the user confirmed this hardware behavior.
 A targeted reconnect attempt also did not restore the route (run 46308333214).
-Further qualification should use manually controlled connection changes,
-not repeated adapter cycling. Reverse transition, target-profile isolation
-and concurrent device transitions during persistence remain unqualified. The headless path does not write
+The manual three-stage test completed successfully:
+- [Stage A, run 46308735279](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46308735279): captured the inactive speaker profile via a read-only Room snapshot, identified the original Bluetooth preset, applied a distinct Bluetooth preset and verified exact settings.
+- [Stage B, run 46308833348](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46308833348): after manual disconnect, the speaker device ID and original profile matched the baseline.
+- [Stage C, run 46308920496](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46308920496): after manual reconnect, the original Bluetooth device ID and test preset were retained; the original Bluetooth preset was restored and verified.
+
+Stable-route profile isolation and Bluetooth preset persistence with the native
+UI alive are qualified. Headless route-transition isolation and device changes
+during an in-flight persistence operation remain unqualified. No V4A source
+changes were necessary for the three-stage test. The headless path does not write
 DataStore; the native UI path still uses both stores.
 Observer delivery when the external process is absent belongs to standalone
 client qualification. The API deliberately does not start a stopped
