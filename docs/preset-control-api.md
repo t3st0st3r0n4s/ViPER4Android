@@ -51,9 +51,20 @@ state contract, not direct DSP parameter readback.
 confirmed native preset changes invalidate a registered external observer while
 its process is backgrounded, with a longer observation window. Earlier runs
 did not observe delivery within their shorter windows. Native settings matched
-the selected preset. Stopped-service error handling remains open; that same
-run failed the response assertion and could not verify cleanup restoration.
-In particular, concurrent native and external operations,
+the selected preset. That run failed the stopped-service assertion and
+could not verify cleanup restoration. [Run 46305565449](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46305565449)
+recovered the original preset from pre-change client evidence, verified its
+settings, and confirmed persistence after a package process restart.
+Package force-stop was not a clean service-only test: the subsequent provider
+access coincided with the native START action (run 46305881599).
+[Run 46306261299](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46306261299)
+isolated a service-only stop while keeping the application process intact.
+It verified get_state error, rejection of a valid preset ID with accepted=false,
+no active service after either call, and original preset persistence after
+normal service restart. A temporary binding with flags=0 can leave an
+inactive ServiceRecord (app=null, requested=false, received=false, hasBound=false);
+this is not a running service. No implementation change was needed.
+Remaining tests include concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
 External request serialization, target-device snapshot persistence and
