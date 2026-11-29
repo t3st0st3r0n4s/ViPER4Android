@@ -47,6 +47,12 @@ passed headless preset application, observer invalidation, exact effect
 settings matching, unchanged device ID, persistence after reopening the UI,
 and restoration of the original preset. These tests qualify the application
 state contract, not direct DSP parameter readback.
+[Run 46305199859](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46305199859)
+confirmed native preset changes invalidate a registered external observer while
+its process is backgrounded, with a longer observation window. Earlier runs
+did not observe delivery within their shorter windows. Native settings matched
+the selected preset. Stopped-service error handling remains open; that same
+run failed the response assertion and could not verify cleanup restoration.
 In particular, concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
