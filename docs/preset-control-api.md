@@ -82,9 +82,16 @@ interleavings, concurrent arbitrary edits, or device changes mid-write.
 
 [Run 46306819120](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46306819120)
 found only built-in speaker, earpiece and telephony outputs, with the
-speaker active. Audio-device transition and target-profile isolation
-tests require a second real media output. Concurrent device transitions
-during persistence remain unqualified. The headless path does not write
+speaker active. Subsequent runs [46307555748](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46307555748)
+and [46308197811](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46308197811)
+verified a real Bluetooth-to-speaker transition, observer invalidation,
+and identification of matching saved presets for both profiles.
+No preset mutation was reached. The Google speaker does not automatically
+reconnect after adapter cycling; the user confirmed this hardware behavior.
+A targeted reconnect attempt also did not restore the route (run 46308333214).
+Further qualification should use manually controlled connection changes,
+not repeated adapter cycling. Reverse transition, target-profile isolation
+and concurrent device transitions during persistence remain unqualified. The headless path does not write
 DataStore; the native UI path still uses both stores.
 Observer delivery when the external process is absent belongs to standalone
 client qualification. The API deliberately does not start a stopped
