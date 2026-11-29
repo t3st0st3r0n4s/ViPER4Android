@@ -18,6 +18,10 @@ An accepted request means the selected device profile was saved. Live DSP
 dispatch is conditional on that output still being active; acceptance is not
 DSP readback. Re-read get_state to determine the current configuration.
 External apply requests are serialized at the provider boundary.
+With the UI absent, apply updates the existing active-device Room profile
+and dispatches it through the service; global preference defaults are not
+rewritten. With the UI present, its native load operation still persists
+preferences and saves the selected device profile.
 
 Register a ContentObserver on the provider URI and re-read on invalidation.
 Notifications are hints, not a guaranteed event stream, and do not wake
@@ -31,6 +35,7 @@ device transitions during persistence, ViewModel lifecycle transitions,
 quick-settings master toggles and observer delivery must be checked.
 External request serialization, target-device snapshot persistence and
 live UI reads after the master tile toggles have source-level fixes but
-are not runtime-qualified. DataStore and Room writes are not atomic;
-device transitions can still interleave with global preference writes.
+are not runtime-qualified. The headless path no longer writes DataStore. The native UI path still
+uses both stores; concurrent UI edits and device transitions remain
+qualification gaps.
 The API deliberately does not start a stopped audio service.
