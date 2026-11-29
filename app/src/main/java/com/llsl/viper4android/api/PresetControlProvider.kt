@@ -43,12 +43,22 @@ class PresetControlProvider : ContentProvider() {
             "com.llsl.viper4android.permission.CONTROL_PRESETS",
             "Preset control permission required",
         )
-        require(method == "get_presets" || method == "get_state") { "Unknown method: $method" }
+        require(method in setOf("get_presets", "get_state", "apply_preset")) { "Unknown method: $method" }
         check(Looper.myLooper() != Looper.getMainLooper()) { "Call the preset API off the main thread" }
 
         val identity = Binder.clearCallingIdentity()
         try {
             if (method == "get_state") return runBlocking { getState(app) }
+            if (method == "apply_preset") {
+                val id = arg?.toLongOrNull()?.takeIf { it > 0 }
+                return if (id == null) applyResult(false, "Invalid preset ID")
+                else runBlocking {
+                    withService(app) { service ->
+                        val applied = service.applyPreset(id)
+                        applyResult(applied, if (applied) null else "Preset or live state unavailable")
+                    } ?: applyResult(false, "Audio service unavailable")
+                }
+            }
             val repository =
                 EntryPointAccessors.fromApplication(app, RepositoryEntryPoint::class.java).repository()
             return runBlocking(Dispatchers.IO) {
@@ -69,6 +79,25 @@ class PresetControlProvider : ContentProvider() {
     }
 
     private suspend fun getState(app: Context): Bundle =
+        withService(app) { service ->
+            val state = service.currentPresetState()
+            Bundle().apply {
+                if (state != null) {
+                    putString("settingsJson", serializeEffectPrefs(state).toString())
+                    putString("deviceId", state.activeDeviceId)
+                } else {
+                    putString("error", "Live state unavailable")
+                }
+            }
+        } ?: Bundle().apply { putString("error", "Audio service unavailable") }
+
+    private fun applyResult(accepted: Boolean, error: String?): Bundle =
+        Bundle().apply {
+            putBoolean("accepted", accepted)
+            if (error != null) putString("error", error)
+        }
+
+    private suspend fun <T> withService(app: Context, block: suspend (ViperService) -> T): T? =
         withContext(Dispatchers.Main.immediate) {
             val connected = CompletableDeferred<ViperService?>()
             val connection =
@@ -89,23 +118,11 @@ class PresetControlProvider : ContentProvider() {
                         connected.complete(null)
                     }
                 }
-            // No BIND_AUTO_CREATE: reading state must not start the audio service.
+            // No BIND_AUTO_CREATE: API calls must not start the audio service.
             val bound = app.bindService(Intent(app, ViperService::class.java), connection, 0)
             try {
-                val state =
-                    if (bound) {
-                        withTimeoutOrNull(1000L) { connected.await()?.currentPresetState() }
-                    } else {
-                        null
-                    }
-                Bundle().apply {
-                    if (state != null) {
-                        putString("settingsJson", serializeEffectPrefs(state).toString())
-                        putString("deviceId", state.activeDeviceId)
-                    } else {
-                        putString("error", "Live state unavailable")
-                    }
-                }
+                val service = if (bound) withTimeoutOrNull(1000L) { connected.await() } else null
+                service?.let { block(it) }
             } finally {
                 app.unbindService(connection)
             }
