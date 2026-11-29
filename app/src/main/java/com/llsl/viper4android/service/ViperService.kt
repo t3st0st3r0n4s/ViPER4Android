@@ -19,6 +19,7 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
+import com.llsl.viper4android.effect.loadPresetEffects
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.WavDecoder
@@ -86,6 +87,7 @@ class ViperService : LifecycleService() {
     private var audioOutputDetector: AudioOutputDetector? = null
     private var sessionMonitor: AudioSessionMonitor? = null
     private var stateProvider: (() -> EffectState)? = null
+    private var presetLoader: (suspend (Long, String) -> Boolean)? = null
     private var lastUiState: EffectState? = null
 
     @Volatile
@@ -134,6 +136,18 @@ class ViperService : LifecycleService() {
 
     fun setStateProvider(provider: () -> EffectState) {
         stateProvider = provider
+    }
+
+    internal fun setPresetLoader(loader: suspend (Long, String) -> Boolean) {
+        presetLoader = loader
+    }
+
+    internal fun clearPresetLoader() {
+        stateProvider?.invoke()?.takeIf { it.activeDeviceId == currentServiceDeviceId }?.let {
+            lastUiState = it
+        }
+        stateProvider = null
+        presetLoader = null
     }
 
     override fun onCreate() {
@@ -259,6 +273,43 @@ class ViperService : LifecycleService() {
         if (deviceId != currentServiceDeviceId || lastUiState == null) return null
         val state = currentDeviceState()
         return state.copy(activeDeviceId = deviceId)
+    }
+
+    // Uses the native UI operation when available; otherwise the existing service state.
+    internal suspend fun applyPreset(id: Long): Boolean {
+        val device = audioOutputDetector?.activeDevice?.value ?: return false
+        if (currentPresetState() == null) return false
+        presetLoader?.let { return it(id, device.id) }
+
+        val saved = repository.getDeviceSettings(device.id)
+        val enabled = repository.getBooleanPreference(ViperRepository.PREF_MASTER_ENABLE).first()
+        val state =
+            loadPresetEffects(repository, id) { json ->
+                val base = lastUiState ?: return@loadPresetEffects null
+                if (audioOutputDetector?.activeDevice?.value?.id != device.id ||
+                    currentServiceDeviceId != device.id || presetLoader != null
+                ) return@loadPresetEffects null
+                deserializeEffectPrefs(json, base).copy(
+                    masterEnable = enabled,
+                    activeDeviceId = device.id,
+                    activeDeviceName = saved?.deviceName ?: device.name,
+                )
+            } ?: return false
+
+        repository.saveDeviceSettings(
+            saved?.copy(settingsJson = serializeEffectPrefs(state).toString())
+                ?: DeviceSettings(
+                    deviceId = device.id,
+                    deviceName = state.activeDeviceName,
+                    isHeadphone = device.isHeadphone,
+                    settingsJson = serializeEffectPrefs(state).toString(),
+                ),
+        )
+        if (audioOutputDetector?.activeDevice?.value?.id != device.id ||
+            currentServiceDeviceId != device.id || presetLoader != null
+        ) return false
+        dispatchFullState(state)
+        return true
     }
 
     private suspend fun currentDeviceState(): EffectState {
