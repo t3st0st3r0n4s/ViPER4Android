@@ -20,7 +20,6 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
-import com.llsl.viper4android.effect.loadPresetEffects
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.WavDecoder
@@ -288,35 +287,18 @@ class ViperService : LifecycleService() {
         if (currentPresetState() == null) return false
         presetLoader?.let { return it(id, device.id) }
 
-        val saved = repository.getDeviceSettings(device.id)
-        val enabled = repository.getBooleanPreference(ViperRepository.PREF_MASTER_ENABLE).first()
-        val state =
-            loadPresetEffects(repository, id) { json ->
-                val base = lastUiState ?: return@loadPresetEffects null
-                if (audioOutputDetector?.activeDevice?.value?.id != device.id ||
-                    currentServiceDeviceId != device.id || presetLoader != null
-                ) return@loadPresetEffects null
-                deserializeEffectPrefs(json, base).copy(
-                    masterEnable = enabled,
-                    activeDeviceId = device.id,
-                    activeDeviceName = saved?.deviceName ?: device.name,
-                )
-            } ?: return false
+        val preset = repository.getPresetById(id) ?: return false
+        val saved = repository.getDeviceSettings(device.id) ?: return false
+        val base = currentPresetState() ?: return false
+        if (base.activeDeviceId != device.id || presetLoader != null) return false
+        val state = deserializeEffectPrefs(JSONObject(preset.settingsJson), base)
 
-        repository.saveDeviceSettings(
-            saved?.copy(settingsJson = serializeEffectPrefs(state).toString())
-                ?: DeviceSettings(
-                    deviceId = device.id,
-                    deviceName = state.activeDeviceName,
-                    isHeadphone = device.isHeadphone,
-                    settingsJson = serializeEffectPrefs(state).toString(),
-                ),
-        )
-        // The target profile is saved. Never dispatch it to a different output.
+        // The service restores this profile on output changes and startup.
+        repository.saveDeviceSettings(saved.copy(settingsJson = serializeEffectPrefs(state).toString()))
         if (audioOutputDetector?.activeDevice?.value?.id == device.id &&
             currentServiceDeviceId == device.id && presetLoader == null
         ) {
-            dispatchFullState(state)
+            dispatchFullState(state.copy(masterEnable = masterEnabled))
         }
         PresetControlProvider.notifyChanged(this)
         return true
