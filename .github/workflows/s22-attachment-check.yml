@@ -1,0 +1,30 @@
+name: S22 attachment check
+on:
+  pull_request:
+    branches: [feature/preset-control-api]
+    paths: ['.github/workflows/s22-attachment-check.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qualification/preset-control-api'
+    runs-on: [self-hosted, Linux, X64, opi5u-host]
+    timeout-minutes: 3
+    steps:
+      - name: Check S22 attachment without changing device
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v adb
+          count=0
+          while read -r serial status rest; do
+            [[ "$status" == device ]] || continue
+            model="$(adb -s "$serial" shell getprop ro.product.model | tr -d '\r')"
+            [[ "$model" == SM-S901* ]] || continue
+            count=$((count+1))
+            echo "S22 model: $model"
+            adb -s "$serial" shell getprop ro.build.version.sdk
+            adb -s "$serial" shell pm path com.llsl.viper4android
+            adb -s "$serial" shell dumpsys package com.llsl.viper4android | grep -E 'versionName=|versionCode=|CONTROL_PRESETS' || true
+          done < <(adb devices | tail -n +2)
+          test "$count" -eq 1
