@@ -12,6 +12,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
+import androidx.core.os.bundleOf
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
@@ -54,61 +55,52 @@ class PresetControlProvider : ContentProvider() {
             "com.llsl.viper4android.permission.CONTROL_PRESETS",
             "Preset control permission required",
         )
-        require(method in setOf("get_presets", "get_state", "apply_preset")) { "Unknown method: $method" }
         check(Looper.myLooper() != Looper.getMainLooper()) { "Call the preset API off the main thread" }
 
         val identity = Binder.clearCallingIdentity()
         try {
-            if (method == "get_state") return runBlocking { getState(app) }
-            if (method == "apply_preset") {
-                val id = arg?.toLongOrNull()?.takeIf { it > 0 }
-                return if (id == null) applyResult(false, "Invalid preset ID")
-                else runBlocking {
-                    applyMutex.withLock {
-                        withService(app) { service ->
-                            val applied = service.applyPreset(id)
-                            applyResult(applied, if (applied) null else "Preset or live state unavailable")
-                        } ?: applyResult(false, "Audio service unavailable")
-                    }
-                }
-            }
-            val repository =
-                EntryPointAccessors.fromApplication(app, RepositoryEntryPoint::class.java).repository()
             return runBlocking(Dispatchers.IO) {
-                val rows = JSONArray()
-                repository.getAllPresets().first().forEach { preset ->
-                    rows.put(
-                        JSONObject()
-                            .put("id", preset.id)
-                            .put("name", preset.name)
-                            .put("settingsJson", preset.settingsJson),
-                    )
+                when (method) {
+                    "get_presets" -> getPresets(app)
+                    "get_state" -> withService(app) { service ->
+                        service.currentPresetState()?.let { state ->
+                            bundleOf(
+                                "settingsJson" to serializeEffectPrefs(state).toString(),
+                                "deviceId" to state.activeDeviceId,
+                            )
+                        }
+                    } ?: bundleOf("error" to "Live state unavailable")
+                    "apply_preset" -> applyPreset(app, arg)
+                    else -> throw IllegalArgumentException("Unknown method: $method")
                 }
-                Bundle().apply { putString("presets", rows.toString()) }
             }
         } finally {
             Binder.restoreCallingIdentity(identity)
         }
     }
 
-    private suspend fun getState(app: Context): Bundle =
-        withService(app) { service ->
-            val state = service.currentPresetState()
-            Bundle().apply {
-                if (state != null) {
-                    putString("settingsJson", serializeEffectPrefs(state).toString())
-                    putString("deviceId", state.activeDeviceId)
-                } else {
-                    putString("error", "Live state unavailable")
-                }
-            }
-        } ?: Bundle().apply { putString("error", "Audio service unavailable") }
-
-    private fun applyResult(accepted: Boolean, error: String?): Bundle =
-        Bundle().apply {
-            putBoolean("accepted", accepted)
-            if (error != null) putString("error", error)
+    private suspend fun getPresets(app: Context): Bundle {
+        val repository =
+            EntryPointAccessors.fromApplication(app, RepositoryEntryPoint::class.java).repository()
+        val rows = JSONArray()
+        repository.getAllPresets().first().forEach { preset ->
+            rows.put(
+                JSONObject()
+                    .put("id", preset.id)
+                    .put("name", preset.name)
+                    .put("settingsJson", preset.settingsJson),
+            )
         }
+        return bundleOf("presets" to rows.toString())
+    }
+
+    private suspend fun applyPreset(app: Context, arg: String?): Bundle {
+        val id = arg?.toLongOrNull()?.takeIf { it > 0 }
+            ?: return bundleOf("accepted" to false, "error" to "Invalid preset ID")
+        val applied = applyMutex.withLock { withService(app) { it.applyPreset(id) } } == true
+        return if (applied) bundleOf("accepted" to true)
+        else bundleOf("accepted" to false, "error" to "Preset or live state unavailable")
+    }
 
     private suspend fun <T> withService(app: Context, block: suspend (ViperService) -> T): T? =
         withContext(Dispatchers.Main.immediate) {
