@@ -456,7 +456,7 @@ suspend fun saveEffectPrefs(
 internal suspend fun loadPresetEffects(
     repository: ViperRepository,
     id: Long,
-    updateState: (JSONObject) -> EffectState?,
+    updateState: suspend (JSONObject) -> EffectState?,
 ): EffectState? {
     val preset = repository.getPresetById(id) ?: return null
     val state = updateState(JSONObject(preset.settingsJson)) ?: return null
