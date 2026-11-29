@@ -89,6 +89,7 @@ class ViperService : LifecycleService() {
     private var sessionMonitor: AudioSessionMonitor? = null
     private var stateProvider: (() -> EffectState)? = null
     private var presetLoader: (suspend (Long, String) -> Boolean)? = null
+    private var presetStateProvider: (() -> EffectState)? = null
     private var lastUiState: EffectState? = null
 
     @Volatile
@@ -141,14 +142,17 @@ class ViperService : LifecycleService() {
 
     internal fun setPresetLoader(loader: suspend (Long, String) -> Boolean) {
         presetLoader = loader
+        // Native master toggling clears stateProvider; keep a read-only API reference.
+        presetStateProvider = stateProvider
     }
 
     internal fun clearPresetLoader() {
-        stateProvider?.invoke()?.takeIf { it.activeDeviceId == currentServiceDeviceId }?.let {
+        (presetStateProvider ?: stateProvider)?.invoke()?.takeIf { it.activeDeviceId == currentServiceDeviceId }?.let {
             lastUiState = it
         }
         stateProvider = null
         presetLoader = null
+        presetStateProvider = null
     }
 
     override fun onCreate() {
@@ -273,7 +277,8 @@ class ViperService : LifecycleService() {
     internal suspend fun currentPresetState(): EffectState? {
         val deviceId = audioOutputDetector?.activeDevice?.value?.id ?: return null
         if (deviceId != currentServiceDeviceId || lastUiState == null) return null
-        val state = currentDeviceState()
+        val state = presetStateProvider?.invoke()?.takeIf { it.activeDeviceId == deviceId }
+            ?: currentDeviceState()
         return state.copy(activeDeviceId = deviceId)
     }
 
