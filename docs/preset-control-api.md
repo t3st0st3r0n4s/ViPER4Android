@@ -14,7 +14,10 @@ Use `ContentResolver.call()` from a worker thread.
 The existing preset JSON 2.1 format is used. Preset matching and presentation
 are external client responsibilities. API calls do not start the audio
 service. State and apply operations require an initialized running service.
-An accepted request means application-level dispatch, not DSP readback.
+An accepted request means the selected device profile was saved. Live DSP
+dispatch is conditional on that output still being active; acceptance is not
+DSP readback. Re-read get_state to determine the current configuration.
+External apply requests are serialized at the provider boundary.
 
 Register a ContentObserver on the provider URI and re-read on invalidation.
 Notifications are hints, not a guaranteed event stream, and do not wake
@@ -23,7 +26,11 @@ a client whose process is absent.
 ## Qualification status
 
 This implementation is not yet a release candidate. Build and device tests
-are pending. In particular, overlapping applies, device transitions during
-persistence, ViewModel lifecycle transitions, quick-settings master toggles
-and observer delivery must be checked. A rejected application during a
-device transition is not currently guaranteed to leave persistence unchanged.
+are pending. In particular, concurrent native and external operations,
+device transitions during persistence, ViewModel lifecycle transitions,
+quick-settings master toggles and observer delivery must be checked.
+External request serialization, target-device snapshot persistence and
+live UI reads after the master tile toggles have source-level fixes but
+are not runtime-qualified. DataStore and Room writes are not atomic;
+device transitions can still interleave with global preference writes.
+The API deliberately does not start a stopped audio service.
