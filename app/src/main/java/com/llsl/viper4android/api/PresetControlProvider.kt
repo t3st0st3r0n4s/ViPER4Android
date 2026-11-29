@@ -23,6 +23,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -35,6 +37,8 @@ class PresetControlProvider : ContentProvider() {
             context.contentResolver.notifyChange(uri, null, 0)
         }
     }
+
+    private val applyMutex = Mutex()
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)
@@ -60,10 +64,12 @@ class PresetControlProvider : ContentProvider() {
                 val id = arg?.toLongOrNull()?.takeIf { it > 0 }
                 return if (id == null) applyResult(false, "Invalid preset ID")
                 else runBlocking {
-                    withService(app) { service ->
-                        val applied = service.applyPreset(id)
-                        applyResult(applied, if (applied) null else "Preset or live state unavailable")
-                    } ?: applyResult(false, "Audio service unavailable")
+                    applyMutex.withLock {
+                        withService(app) { service ->
+                            val applied = service.applyPreset(id)
+                            applyResult(applied, if (applied) null else "Preset or live state unavailable")
+                        } ?: applyResult(false, "Audio service unavailable")
+                    }
                 }
             }
             val repository =
