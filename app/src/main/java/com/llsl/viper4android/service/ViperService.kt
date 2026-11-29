@@ -253,6 +253,14 @@ class ViperService : LifecycleService() {
         applyState(state, masterEnabled)
     }
 
+    // Called through LocalBinder on the main thread. Do not initialize or change the service.
+    internal suspend fun currentPresetState(): EffectState? {
+        val deviceId = audioOutputDetector?.activeDevice?.value?.id ?: return null
+        if (deviceId != currentServiceDeviceId || lastUiState == null) return null
+        val state = currentDeviceState()
+        return state.copy(activeDeviceId = deviceId)
+    }
+
     private suspend fun currentDeviceState(): EffectState {
         stateProvider?.invoke()?.let { state ->
             if (state.activeDeviceId == currentServiceDeviceId) return state
