@@ -44,7 +44,6 @@ import com.llsl.viper4android.effect.PRESET_SCHEMA_VERSION
 import com.llsl.viper4android.effect.StringPref
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
-import com.llsl.viper4android.effect.loadPresetEffects
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
@@ -1449,17 +1448,16 @@ class MainViewModel
                         audioOutputDetector.activeDevice.value.id == expectedDeviceId)
 
             if (!deviceMatches()) return false
-            val state = loadPresetEffects(repository, id) { json ->
-                if (!deviceMatches()) return@loadPresetEffects null
-                if (expectedDeviceId != null) {
-                    // Drain pending effect writes only after the preset is found.
-                    val pending = persistJobs.filterKeys { it != Effects.masterEnable.prefKey }.values.toList()
-                    pending.forEach { it.join() }
-                }
-                if (!deviceMatches()) return@loadPresetEffects null
-                uiState.update { deserializeEffectPrefs(json, it) }
-                uiState.value
-            } ?: return false
+            val preset = repository.getPresetById(id) ?: return false
+            if (expectedDeviceId != null) {
+                val pending = persistJobs.filterKeys { it != Effects.masterEnable.prefKey }.values.toList()
+                pending.forEach { it.join() }
+            }
+            if (!deviceMatches()) return false
+            val json = JSONObject(preset.settingsJson)
+            uiState.update { deserializeEffectPrefs(json, it) }
+            val state = uiState.value
+            saveEffectPrefs(repository, state)
             if (expectedDeviceId != null) {
                 // Persist the selected device's snapshot, not a later UI/device state.
                 saveCurrentDeviceSettings(state)
