@@ -29,6 +29,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class PresetControlProvider : ContentProvider() {
+    companion object {
+        internal fun notifyChanged(context: Context) {
+            val uri = Uri.parse("content://${context.packageName}.presets")
+            context.contentResolver.notifyChange(uri, null, 0)
+        }
+    }
+
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface RepositoryEntryPoint {
