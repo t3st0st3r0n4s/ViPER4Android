@@ -18,6 +18,11 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
 
+    <permission
+        android:name="com.llsl.viper4android.permission.CONTROL_PRESETS"
+        android:label="Control ViPER4Android presets"
+        android:protectionLevel="dangerous" />
+
     <application
         android:name=".ViPER4AndroidApp"
         android:allowBackup="true"
@@ -73,6 +78,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
+
+        <provider
+            android:name=".api.PresetControlProvider"
+            android:authorities="${applicationId}.presets"
+            android:exported="true"
+            android:permission="com.llsl.viper4android.permission.CONTROL_PRESETS" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

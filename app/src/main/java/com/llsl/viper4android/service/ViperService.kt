@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.llsl.viper4android.R
 import com.llsl.viper4android.SERVICE_CHANNEL_ID
+import com.llsl.viper4android.api.PresetControlProvider
 import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.audio.AudioOutputDetector
 import com.llsl.viper4android.audio.AudioSessionMonitor
@@ -19,6 +20,7 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
+import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.WavDecoder
@@ -31,8 +33,12 @@ import com.llsl.viper4android.viper.ParamValue
 import com.llsl.viper4android.viper.ViperParams
 import com.llsl.viper4android.viper.ViperTransport
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -48,10 +54,25 @@ class ViperService : LifecycleService() {
     companion object {
         private const val NOTIFICATION_ID = 1
 
+        @Volatile
+        private var instance: ViperService? = null
+
+        internal suspend fun presetState(): EffectState? =
+            withContext(Dispatchers.Main.immediate) {
+                val service = instance ?: return@withContext null
+                val device = service.audioOutputDetector?.activeDevice?.value ?: return@withContext null
+                if (device.id != service.currentServiceDeviceId) return@withContext null
+                service.presetMutex.withLock {
+                    service.currentDeviceState().copy(activeDeviceId = device.id)
+                }
+            }
+
         const val ACTION_START = "com.llsl.viper4android.service.START"
         const val ACTION_STOP = "com.llsl.viper4android.service.STOP"
         const val ACTION_TOGGLE_MASTER = "com.llsl.viper4android.service.TOGGLE_MASTER"
         const val EXTRA_MASTER_ENABLED = "com.llsl.viper4android.service.EXTRA_MASTER_ENABLED"
+        internal const val ACTION_APPLY_PRESET = "com.llsl.viper4android.service.APPLY_PRESET"
+        internal const val EXTRA_PRESET_ID = "preset_id"
 
         fun startService(context: Context) {
             val intent =
@@ -87,6 +108,8 @@ class ViperService : LifecycleService() {
     private var sessionMonitor: AudioSessionMonitor? = null
     private var stateProvider: (() -> EffectState)? = null
     private var lastUiState: EffectState? = null
+    private val presetMutex = Mutex()
+    private var onPresetApplied: (suspend (EffectState) -> Unit)? = null
 
     @Volatile
     private var excludedApps: Set<String> = emptySet()
@@ -132,12 +155,23 @@ class ViperService : LifecycleService() {
     private val masterEnabled: Boolean
         get() = stateProvider?.invoke()?.masterEnable ?: lastUiState?.masterEnable ?: bootMasterEnabled
 
-    fun setStateProvider(provider: () -> EffectState) {
+    fun setStateProvider(
+        provider: () -> EffectState,
+        onPresetApplied: suspend (EffectState) -> Unit,
+    ) {
         stateProvider = provider
+        this.onPresetApplied = onPresetApplied
+    }
+
+    fun clearStateProvider() {
+        stateProvider?.invoke()?.let { lastUiState = it }
+        stateProvider = null
+        onPresetApplied = null
     }
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         startForeground(NOTIFICATION_ID, buildNotification())
         FileLogger.i("Service", "Service created")
         lifecycleScope.launch {
@@ -208,18 +242,22 @@ class ViperService : LifecycleService() {
     private var currentServiceDeviceId: String = ""
 
     private fun startAudioOutputMonitor() {
+        if (audioOutputDetector != null) return
         val detector = AudioOutputDetector(this)
         audioOutputDetector = detector
         lifecycleScope.launch {
             detector.activeDevice.collect { device ->
-                if (device.id != currentServiceDeviceId) {
-                    FileLogger.i(
-                        "Service",
-                        "Device changed: $currentServiceDeviceId -> ${device.id} (${device.name})",
-                    )
-                    currentServiceDeviceId = device.id
-                    lastUiState = null
-                    reapplyForDevice(device)
+                presetMutex.withLock {
+                    if (device.id != currentServiceDeviceId) {
+                        FileLogger.i(
+                            "Service",
+                            "Device changed: $currentServiceDeviceId -> ${device.id} (${device.name})",
+                        )
+                        currentServiceDeviceId = device.id
+                        lastUiState = null
+                        reapplyForDevice(device)
+                        PresetControlProvider.notifyChanged(this@ViperService)
+                    }
                 }
             }
         }
@@ -290,6 +328,11 @@ class ViperService : LifecycleService() {
                 stopSelf()
             }
 
+            ACTION_APPLY_PRESET -> {
+                val id = intent.getLongExtra(EXTRA_PRESET_ID, -1L)
+                if (id > 0) lifecycleScope.launch { applyPreset(id) }
+            }
+
             ACTION_TOGGLE_MASTER -> {
                 val next = intent.getBooleanExtra(EXTRA_MASTER_ENABLED, false)
                 lifecycleScope.launch {
@@ -305,7 +348,44 @@ class ViperService : LifecycleService() {
         return START_STICKY
     }
 
+    private suspend fun applyPreset(id: Long) {
+        presetMutex.withLock {
+            val preset = repository.getPresetById(id) ?: return
+            ensureConfigLoaded()
+            startAudioOutputMonitor()
+            val device = audioOutputDetector?.activeDevice?.value ?: return
+            val previous = repository.getDeviceSettings(device.id)
+            val base =
+                if (currentServiceDeviceId == device.id) {
+                    currentDeviceState()
+                } else {
+                    val defaults = loadEffectStateFromPrefs(repository)
+                    previous?.let { deserializeEffectPrefs(JSONObject(it.settingsJson), defaults) } ?: defaults
+                }
+            val state =
+                deserializeEffectPrefs(JSONObject(preset.settingsJson), base).copy(
+                    activeDeviceId = device.id,
+                    activeDeviceName = previous?.deviceName ?: device.name,
+                )
+            onPresetApplied?.invoke(state)
+            saveEffectPrefs(repository, state)
+            repository.saveDeviceSettings(
+                DeviceSettings(
+                    deviceId = device.id,
+                    deviceName = state.activeDeviceName,
+                    isHeadphone = device.isHeadphone,
+                    settingsJson = serializeEffectPrefs(state).toString(),
+                ),
+            )
+            currentServiceDeviceId = device.id
+            lastUiState = state
+            applyState(state, state.masterEnable)
+            PresetControlProvider.notifyChanged(this)
+        }
+    }
+
     override fun onDestroy() {
+        if (instance === this) instance = null
         stopSessionMonitor()
         audioOutputDetector?.stop()
         audioOutputDetector = null

@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.llsl.viper4android.BULK_OP_CHANNEL_ID
+import com.llsl.viper4android.api.PresetControlProvider
 import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.audio.AudioOutputDetector
 import com.llsl.viper4android.data.model.DeviceSettings
@@ -53,13 +54,16 @@ import com.llsl.viper4android.utils.UpdateResult
 import com.llsl.viper4android.viper.ParamValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -167,7 +171,7 @@ class MainViewModel
                     val localBinder = binder as? ViperService.LocalBinder ?: return
                     viperService = localBinder.service
                     serviceBound = true
-                    viperService?.setStateProvider { uiState.value }
+                    viperService?.setStateProvider({ uiState.value }, ::onExternalPresetApplied)
                     queryDriverStatus()
                 }
 
@@ -180,6 +184,7 @@ class MainViewModel
         init {
             refreshFileLists()
             observeExternalMasterChanges()
+            observePresetChanges()
             val initialDevice = audioOutputDetector.activeDevice.value
             viewModelScope.launch {
                 loadSettingsPreferences()
@@ -205,6 +210,8 @@ class MainViewModel
 
         override fun onCleared() {
             runBlocking(Dispatchers.IO) { saveCurrentDeviceSettings() }
+            viperService?.clearStateProvider()
+            PresetControlProvider.notifyChanged(getApplication())
             audioOutputDetector.stop()
             if (serviceBound) {
                 getApplication<Application>().unbindService(serviceConnection)
@@ -222,6 +229,30 @@ class MainViewModel
                         uiState.update { it.copy(masterEnable = enabled) }
                     }
             }
+        }
+
+        @OptIn(FlowPreview::class)
+        private fun observePresetChanges() {
+            viewModelScope.launch {
+                uiState
+                    .debounce(PERSIST_DEBOUNCE_MS)
+                    .map { it.activeDeviceId to serializeEffectPrefs(it).toString() }
+                    .distinctUntilChanged()
+                    .collect { PresetControlProvider.notifyChanged(getApplication()) }
+            }
+            viewModelScope.launch {
+                repository.getAllPresets().collect { PresetControlProvider.notifyChanged(getApplication()) }
+            }
+        }
+
+        private suspend fun onExternalPresetApplied(state: EffectState) {
+            if (state.activeDeviceId != audioOutputDetector.activeDevice.value.id) return
+            val pending = persistJobs.values.toList()
+            persistJobs.clear()
+            pending.forEach { it.cancel() }
+            pending.forEach { it.join() }
+            uiState.update { state }
+            loadEqPresetsForBandCount(state.eq.bandCount)
         }
 
         private val persistJobs = mutableMapOf<String, Job>()
