@@ -307,10 +307,12 @@ class ViperService : LifecycleService() {
                     settingsJson = serializeEffectPrefs(state).toString(),
                 ),
         )
-        if (audioOutputDetector?.activeDevice?.value?.id != device.id ||
-            currentServiceDeviceId != device.id || presetLoader != null
-        ) return false
-        dispatchFullState(state)
+        // The target profile is saved. Never dispatch it to a different output.
+        if (audioOutputDetector?.activeDevice?.value?.id == device.id &&
+            currentServiceDeviceId == device.id && presetLoader == null
+        ) {
+            dispatchFullState(state)
+        }
         PresetControlProvider.notifyChanged(this)
         return true
     }
