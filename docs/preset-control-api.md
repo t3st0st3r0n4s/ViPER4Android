@@ -64,12 +64,17 @@ no active service after either call, and original preset persistence after
 normal service restart. A temporary binding with flags=0 can leave an
 inactive ServiceRecord (app=null, requested=false, received=false, hasBound=false);
 this is not a running service. No implementation change was needed.
+[Run 46306561410](https://github.com/t3st0st3r0n4s/opi5u-aosp14/actions/runs/46306561410)
+verified Quick Settings master OFF/ON with the native UI binding present,
+external preset application in both states, exact effect settings matching,
+and retention of the persisted master preference. The original preset and
+master state were restored. Master preference was independently checked in
+DataStore; this is not direct DSP readback.
 Remaining tests include concurrent native and external operations,
 device transitions during persistence, ViewModel lifecycle transitions,
-quick-settings master toggles and observer delivery must be checked.
-External request serialization, target-device snapshot persistence and
-live UI reads after the master tile toggles have source-level fixes but
-are not runtime-qualified. The headless path no longer writes DataStore. The native UI path still
+and remaining observer delivery scenarios must be checked.
+External request serialization and target-device snapshot persistence have
+source-level fixes but require concurrent-operation qualification. The headless path no longer writes DataStore. The native UI path still
 uses both stores; concurrent UI edits and device transitions remain
 qualification gaps.
 The API deliberately does not start a stopped audio service.
