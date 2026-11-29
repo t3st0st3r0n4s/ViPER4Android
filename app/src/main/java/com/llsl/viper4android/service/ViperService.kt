@@ -295,10 +295,11 @@ class ViperService : LifecycleService() {
 
         // The service restores this profile on output changes and startup.
         repository.saveDeviceSettings(saved.copy(settingsJson = serializeEffectPrefs(state).toString()))
+        val enabled = repository.getBooleanPreference(ViperRepository.PREF_MASTER_ENABLE).first()
         if (audioOutputDetector?.activeDevice?.value?.id == device.id &&
             currentServiceDeviceId == device.id && presetLoader == null
         ) {
-            dispatchFullState(state.copy(masterEnable = masterEnabled))
+            dispatchFullState(state.copy(masterEnable = enabled))
         }
         PresetControlProvider.notifyChanged(this)
         return true
