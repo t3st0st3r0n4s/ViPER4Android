@@ -69,7 +69,7 @@ jobs:
           EOF
           gh release create "$RELEASE_TAG" "dist/ViPER4Android-$RELEASE_TAG.apk" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" \
+            --target "$GITHUB_SHA" \
             --title "ViPER4Android 2.1.2 — Preset Widget Preview ${RELEASE_TAG##*.}" \
             --notes-file release-notes.md \
             --prerelease
