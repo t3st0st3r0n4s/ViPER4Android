@@ -31,9 +31,9 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      BUILD_RUN_ID: ${{ inputs.build_run_id || '44568324215' }}
-      SOURCE_SHA: ${{ inputs.source_sha || 'c9e5d176e571a5da99864cec8bd17e9297ba35a6' }}
-      RELEASE_TAG: ${{ inputs.tag || 'v2.1.2-widget-preview.2' }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id || '46454501523' }}
+      SOURCE_SHA: ${{ inputs.source_sha || '035ee68761816210f128947884d78dde16b76bf1' }}
+      RELEASE_TAG: ${{ inputs.tag || 'v2.1.2-widget-preview.3' }}
       ARTIFACT_NAME: ViPER4Android-2.1.2-preset-widget-release-test
     steps:
       - name: Verify previously built release-test artifact
@@ -53,20 +53,23 @@ jobs:
       - name: Publish prerelease
         run: |
           set -euo pipefail
-          cat > release-notes.md <<'EOF'
-          ## Changelog — Preview 2
+          cat > release-notes.md <<EOF
+          ## Changelog — Preview 3
 
-          - Active preset highlight now matches actual effect settings, not the last selected preset.
-          - Highlight automatically returns when settings match a saved preset again.
-          - Corrected highlighting across audio-device changes.
-          - Flushes pending widget refresh when closing settings.
+          - Shared widget appearance aligned with ViPER Widget: purple/lavender, 20 dp corners, 3 dp borders and 20 sp bold preset labels.
+          - Rounded-border-safe identity placement, centred labels and adaptive live preview height.
+          - Single-cell native widget picker preview, appearance reset and localisable widget strings.
+          - Failed preset application feedback; existing native V4A integration retained.
 
-          **APK source:** c9e5d176e571a5da99864cec8bd17e9297ba35a6
-          **Verified build:** https://github.com/t3st0st3r0n4s/ViPER4Android/actions/runs/44568324215
+          This is a minified test APK signed with an ephemeral debug key. Back up settings before replacing an existing installation; upgrade compatibility is not guaranteed.
+          Compilation passed; runtime acceptance of these changes is pending.
+
+          **APK source:** $SOURCE_SHA
+          **Verified build:** https://github.com/t3st0st3r0n4s/ViPER4Android/actions/runs/$BUILD_RUN_ID
           EOF
           gh release create "$RELEASE_TAG" "dist/ViPER4Android-$RELEASE_TAG.apk" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "ViPER4Android 2.1.2 — Preset Widget Preview 2" \
+            --target "$SOURCE_SHA" \
+            --title "ViPER4Android 2.1.2 — Preset Widget Preview ${RELEASE_TAG##*.}" \
             --notes-file release-notes.md \
             --prerelease
