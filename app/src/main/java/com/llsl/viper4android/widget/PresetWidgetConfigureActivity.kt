@@ -1,5 +1,12 @@
 package com.llsl.viper4android.widget
 
+import androidx.compose.ui.res.stringResource
+import com.llsl.viper4android.R
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -95,19 +102,19 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                     mutableFloatStateOf((previous?.outerInsetDp ?: 0).toFloat())
                 }
                 var cornerRadius by remember(widgetId) {
-                    mutableFloatStateOf((previous?.cornerRadiusDp ?: 10).toFloat())
+                    mutableFloatStateOf((previous?.cornerRadiusDp ?: DEFAULT_CORNER_RADIUS_DP).toFloat())
                 }
                 var borderWidth by remember(widgetId) {
-                    mutableFloatStateOf((previous?.borderWidthDp ?: 1).toFloat())
+                    mutableFloatStateOf((previous?.borderWidthDp ?: DEFAULT_BORDER_WIDTH_DP).toFloat())
                 }
                 var textColor by remember(widgetId) {
                     mutableIntStateOf(previous?.textColor ?: DEFAULT_TEXT_COLOR)
                 }
                 var presetTextSize by remember(widgetId) {
-                    mutableFloatStateOf((previous?.presetTextSizeSp ?: 13).toFloat())
+                    mutableFloatStateOf((previous?.presetTextSizeSp ?: DEFAULT_PRESET_TEXT_SIZE_SP).toFloat())
                 }
                 var presetTextWeight by remember(widgetId) {
-                    mutableStateOf(previous?.presetTextWeight ?: "normal")
+                    mutableStateOf(previous?.presetTextWeight ?: DEFAULT_PRESET_TEXT_WEIGHT)
                 }
                 var activeTextColor by remember(widgetId) {
                     mutableIntStateOf(previous?.activeTextColor ?: DEFAULT_TEXT_COLOR)
@@ -133,6 +140,38 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                 var editingColor by remember { mutableStateOf<String?>(null) }
                 var previewVisible by remember(widgetId) { mutableStateOf(true) }
 
+                var settingsMenuOpen by remember { mutableStateOf(false) }
+                var confirmReset by remember { mutableStateOf(false) }
+
+                if (confirmReset) {
+                    AlertDialog(
+                        onDismissRequest = { confirmReset = false },
+                        title = { Text(stringResource(R.string.preset_widget_reset_appearance)) },
+                        text = { Text(stringResource(R.string.preset_widget_reset_appearance_hint)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val defaults = WidgetConfiguration(emptyList())
+                                spacing = defaults.gapDp.toFloat()
+                                outerInset = defaults.outerInsetDp.toFloat()
+                                cornerRadius = defaults.cornerRadiusDp.toFloat()
+                                borderWidth = defaults.borderWidthDp.toFloat()
+                                textColor = defaults.textColor
+                                presetTextSize = defaults.presetTextSizeSp.toFloat()
+                                presetTextWeight = defaults.presetTextWeight
+                                activeTextColor = defaults.activeTextColor
+                                identityMode = defaults.identityMode
+                                identityText = defaults.identityText
+                                widgetColor = defaults.widgetColor
+                                activeColor = defaults.activeColor
+                                borderColor = defaults.borderColor
+                                activeBorderColor = defaults.activeBorderColor
+                                confirmReset = false
+                            }) { Text(stringResource(R.string.preset_widget_reset)) }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.preset_widget_cancel)) } },
+                    )
+                }
+
                 Scaffold(
                     bottomBar = {
                         Box(
@@ -146,7 +185,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                         ) {
                             Button(
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = chosen.isNotEmpty(),
+                                enabled = chosen.any { id -> presets.any { it.id == id } },
                                 onClick = {
                                     PresetWidgetSettings.save(
                                         this@PresetWidgetConfigureActivity,
@@ -177,7 +216,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                     PresetWidgetProvider.refreshAll(this@PresetWidgetConfigureActivity)
                                     finish()
                                 },
-                            ) { Text("Save widget") }
+                            ) { Text(stringResource(R.string.preset_widget_save_widget)) }
                         }
                     },
                 ) { contentPadding ->
@@ -196,16 +235,27 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("Preset widget", style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.preset_widget_editor_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                 if (chosen.isNotEmpty()) {
                                     TextButton(onClick = { previewVisible = !previewVisible }) {
-                                        Text(if (previewVisible) "Hide preview" else "Show preview")
+                                        Text(if (previewVisible) stringResource(R.string.preset_widget_hide_preview) else stringResource(R.string.preset_widget_show_preview))
+                                    }
+                                }
+                                Box {
+                                    IconButton(onClick = { settingsMenuOpen = true }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.preset_widget_more_options))
+                                    }
+                                    DropdownMenu(expanded = settingsMenuOpen, onDismissRequest = { settingsMenuOpen = false }) {
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.preset_widget_reset_appearance)) }, onClick = {
+                                            settingsMenuOpen = false
+                                            confirmReset = true
+                                        })
                                     }
                                 }
                             }
                             if (chosen.isNotEmpty() && previewVisible) {
                                 Text(
-                                    "Live preview — long-press and drag to reorder",
+                                    stringResource(R.string.preset_widget_live_preview_reorder),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -236,7 +286,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                 }
                             } else if (chosen.isEmpty()) {
                                 Text(
-                                    "Select presets below to preview.",
+                                    stringResource(R.string.preset_widget_select_presets_preview),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -249,12 +299,13 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            WidgetSettingsGroup(title = "Presets", icon = Icons.Default.LibraryMusic) {
+                            WidgetSettingsGroup(title = stringResource(R.string.preset_widget_presets), icon = Icons.Default.LibraryMusic) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text("Select which saved presets appear on this widget.")
+                                Text(stringResource(R.string.preset_widget_select_saved_presets))
+                                if (presets.isEmpty()) Text(stringResource(R.string.preset_widget_no_saved_presets))
                                 presets.forEach { preset ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -273,7 +324,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                             }
                         }
 
-                        WidgetSettingsGroup(title = "Layout", icon = Icons.Default.AspectRatio) {
+                        WidgetSettingsGroup(title = stringResource(R.string.preset_widget_layout), icon = Icons.Default.AspectRatio) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -283,17 +334,21 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                         FilterChip(
                                             selected = orientation == option,
                                             onClick = { orientation = option },
-                                            label = { Text(option.replaceFirstChar { it.uppercase() }) },
+                                            label = { Text(stringResource(when (option) {
+                                                "horizontal" -> R.string.preset_widget_horizontal
+                                                "vertical" -> R.string.preset_widget_vertical
+                                                else -> R.string.preset_widget_auto
+                                            })) },
                                         )
                                     }
                                 }
                                 if (orientation == "auto") {
-                                    Text("Auto uses a horizontal layout when wide, vertical when tall.")
+                                    Text(stringResource(R.string.preset_widget_auto_layout_hint))
                                 }
                             }
                         }
 
-                        WidgetSettingsGroup(title = "Widget label", icon = Icons.Default.Badge) {
+                        WidgetSettingsGroup(title = stringResource(R.string.preset_widget_widget_label), icon = Icons.Default.Badge) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -301,7 +356,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(
                                         "viper" to "ViPER",
-                                        "custom" to "Custom",
+                                        "custom" to stringResource(R.string.preset_widget_custom),
                                     ).forEach { (mode, label) ->
                                         FilterChip(
                                             selected = identityMode == mode,
@@ -324,31 +379,31 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                         value = identityText,
                                         onValueChange = { identityText = it.replace("\n", " ").take(18) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Button identity") },
-                                        placeholder = { Text("e.g. Headphones") },
+                                        label = { Text(stringResource(R.string.preset_widget_button_identity)) },
+                                        placeholder = { Text(stringResource(R.string.preset_widget_identity_example)) },
                                         singleLine = true,
-                                        supportingText = { Text("Leave empty to hide the identity label") },
+                                        supportingText = { Text(stringResource(R.string.preset_widget_identity_hint)) },
                                     )
                                 }
                             }
                         }
 
-                        WidgetSettingsGroup(title = "Spacing & shape", icon = Icons.Default.Tune) {
+                        WidgetSettingsGroup(title = stringResource(R.string.preset_widget_spacing_shape), icon = Icons.Default.Tune) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text("Between buttons: ${spacing.roundToInt()} dp")
+                                Text(stringResource(R.string.preset_widget_gap_dp, spacing.roundToInt()))
                                 Slider(value = spacing, onValueChange = { spacing = it }, valueRange = 0f..96f)
-                                Text("Outside inset: ${outerInset.roundToInt()} dp")
+                                Text(stringResource(R.string.preset_widget_inset_dp, outerInset.roundToInt()))
                                 Slider(value = outerInset, onValueChange = { outerInset = it }, valueRange = 0f..64f)
-                                Text("Corner radius: ${cornerRadius.roundToInt()} dp")
+                                Text(stringResource(R.string.preset_widget_radius_dp, cornerRadius.roundToInt()))
                                 Slider(
                                     value = cornerRadius,
                                     onValueChange = { cornerRadius = it },
                                     valueRange = 0f..32f, steps = 31,
                                 )
-                                Text("Border width: ${borderWidth.roundToInt()} dp")
+                                Text(stringResource(R.string.preset_widget_border_dp, borderWidth.roundToInt()))
                                 Slider(
                                     value = borderWidth,
                                     onValueChange = { borderWidth = it },
@@ -357,12 +412,12 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                             }
                         }
 
-                        WidgetSettingsGroup(title = "Preset label", icon = Icons.Default.TextFields) {
+                        WidgetSettingsGroup(title = stringResource(R.string.preset_widget_preset_label), icon = Icons.Default.TextFields) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text("Size: ${presetTextSize.roundToInt()} sp")
+                                Text(stringResource(R.string.preset_widget_size_sp, presetTextSize.roundToInt()))
                                 Slider(
                                     value = presetTextSize,
                                     onValueChange = { presetTextSize = it },
@@ -370,7 +425,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                     steps = 19,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("normal" to "Regular", "bold" to "Bold")
+                                    listOf("normal" to stringResource(R.string.preset_widget_regular), "bold" to stringResource(R.string.preset_widget_bold))
                                         .forEach { (weight, label) ->
                                             FilterChip(
                                                 selected = presetTextWeight == weight,
@@ -382,7 +437,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                             }
                         }
 
-                        WidgetSettingsGroup(title = "Colours", icon = Icons.Default.Palette) {
+                        WidgetSettingsGroup(title = stringResource(R.string.preset_widget_colours), icon = Icons.Default.Palette) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -428,7 +483,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                             }
                         }
                         PresetWidgetColorPicker(
-                            title = title,
+                            title = colorFieldTitle(title),
                             initialColor = initial,
                             onPreview = updateColour,
                             onDismiss = {
@@ -442,7 +497,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                             preview = { picked ->
                                 WidgetPickerLivePreview(
                                     presetLabels = chosen.map { id ->
-                                        presets.firstOrNull { it.id == id }?.name ?: "Missing preset"
+                                        presets.firstOrNull { it.id == id }?.name ?: stringResource(R.string.preset_widget_missing_preset)
                                     },
                                     orientation = orientation,
                                     gapDp = spacing.roundToInt(),

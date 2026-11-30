@@ -62,7 +62,7 @@ It highlights presets whose saved effect settings match the current audio output
 4. Use **Colours** to set active and inactive background, border and text colours independently, including transparency.
 5. Tap **Save widget**. Tap a preset button on your home screen to apply it.
 
-The configuration screen keeps the preview visible while settings scroll. On a short or landscape screen, use **Hide preview** to free space; **Show preview** restores it. Launcher support for reopening widget configuration can vary.
+The configuration screen keeps the preview visible while settings scroll. **Reset appearance** restores the default purple/lavender style (20 dp corners, 3 dp borders, 20 sp bold preset labels), without changing preset selection, order or layout. The preview adapts to label sizes. On a short or landscape screen, use **Hide preview** to free space; **Show preview** restores it. Launcher support for reopening widget configuration can vary.
 
 **Testing this fork:** The upstream releases linked below do **not necessarily** include this extension. For a widget-enabled test APK, open this fork's [Preset widget build workflow](https://github.com/t3st0st3r0n4s/ViPER4Android/actions/workflows/preset-widget-build.yml), select a successful run, and download its APK artifact. CI builds a minified release variant but signs it with a temporary debug key. That signature may differ between builds and from your installed APK, so it is **not a reliably upgradeable release**. Back up your settings before replacing an existing installation. Normal DSP operation still requires a compatible ViPER driver/module.
 

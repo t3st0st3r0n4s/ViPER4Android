@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path android:fillColor="#6100ED" android:strokeColor="#CFBCFF"
+        android:strokeWidth="3"
+        android:pathData="M20,1.5 H52 Q70.5,1.5 70.5,20 V52 Q70.5,70.5 52,70.5 H20 Q1.5,70.5 1.5,52 V20 Q1.5,1.5 20,1.5 Z" />
+    <group android:scaleX="0.42" android:scaleY="0.42"
+        android:translateX="9" android:translateY="7">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z" />
+    </group>
+    <!-- Outlined lettering for the static pre-Android-12 fallback. -->
+    <group android:translateX="4" android:translateY="3">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="0.9"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M17,6 L19.5,12 L22,6 M24,8 V12 M24,6 V6.2 M26.5,12 V6 H29 Q31,6 31,8 Q31,9.5 29,9.5 H26.5 M37,6 H33 V12 H37 M33,9 H36 M39,12 V6 H41.5 Q43.5,6 43.5,8 Q43.5,9.5 41.5,9.5 H39 M41,9.5 L44,12" />
+    </group>
+    <group android:pivotX="36.5" android:pivotY="40" android:scaleX="1.45" android:scaleY="1.45" android:translateX="-0.5" android:translateY="-4">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M17,45 V34 L21,41 L25,34 V45 M29,37 V42 Q29,45 32,45 Q35,45 35,42 V37 M35,42 V45 M44,38 Q42,36 39.5,37 Q37,38 39,40 L42,41 Q45,42 43,44 Q41,46 38,44 M47,37 V45 M47,34 V34.3 M56,38 Q50,34 50,41 Q50,47 56,44" />
+    </group>
+</vector>

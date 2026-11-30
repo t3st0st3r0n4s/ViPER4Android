@@ -1,5 +1,7 @@
 package com.llsl.viper4android.widget
 
+import androidx.compose.ui.res.stringResource
+import com.llsl.viper4android.R
 import android.view.HapticFeedbackConstants
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
@@ -18,6 +20,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
 
@@ -62,6 +67,9 @@ fun PresetWidgetPreview(
     activeBorderColor: Int,
     identityMode: String,
     identityText: String,
+    activeId: Long? = chosen.firstOrNull(),
+    reorderable: Boolean = true,
+    missingLabel: String = stringResource(R.string.preset_widget_missing_preset),
 ) {
     val entries = chosen.toList()
     if (vertical) {
@@ -69,19 +77,20 @@ fun PresetWidgetPreview(
             modifier = Modifier.fillMaxWidth().padding(outerInsetDp.dp),
             verticalArrangement = Arrangement.spacedBy(gapDp.dp),
         ) {
-            entries.forEachIndexed { index, id ->
+            entries.forEach { id ->
                 key(id) {
                     PreviewPresetButton(
                         id = id,
-                        label = names[id] ?: "Missing preset",
+                        label = names[id] ?: missingLabel,
                         chosen = chosen,
+                        reorderable = reorderable,
                         vertical = true,
                         gapDp = gapDp,
-                        textColor = if (index == 0) activeTextColor else textColor,
+                        textColor = if (id == activeId) activeTextColor else textColor,
                         textSizeSp = textSizeSp,
                         textWeight = textWeight,
-                        backgroundColor = if (index == 0) activeColor else widgetColor,
-                        borderColor = if (index == 0) activeBorderColor else borderColor,
+                        backgroundColor = if (id == activeId) activeColor else widgetColor,
+                        borderColor = if (id == activeId) activeBorderColor else borderColor,
                         cornerRadiusDp = cornerRadiusDp,
                         borderWidthDp = borderWidthDp,
                         identity = if (identityMode == "custom") identityText.trim() else "ViPER",
@@ -96,19 +105,20 @@ fun PresetWidgetPreview(
             modifier = Modifier.fillMaxWidth().padding(outerInsetDp.dp),
             horizontalArrangement = Arrangement.spacedBy(gapDp.dp),
         ) {
-            entries.forEachIndexed { index, id ->
+            entries.forEach { id ->
                 key(id) {
                     PreviewPresetButton(
                         id = id,
-                        label = names[id] ?: "Missing preset",
+                        label = names[id] ?: missingLabel,
                         chosen = chosen,
+                        reorderable = reorderable,
                         vertical = false,
                         gapDp = gapDp,
-                        textColor = if (index == 0) activeTextColor else textColor,
+                        textColor = if (id == activeId) activeTextColor else textColor,
                         textSizeSp = textSizeSp,
                         textWeight = textWeight,
-                        backgroundColor = if (index == 0) activeColor else widgetColor,
-                        borderColor = if (index == 0) activeBorderColor else borderColor,
+                        backgroundColor = if (id == activeId) activeColor else widgetColor,
+                        borderColor = if (id == activeId) activeBorderColor else borderColor,
                         cornerRadiusDp = cornerRadiusDp,
                         borderWidthDp = borderWidthDp,
                         identity = if (identityMode == "custom") identityText.trim() else "ViPER",
@@ -121,11 +131,61 @@ fun PresetWidgetPreview(
     }
 }
 
+// A centred preset name needs equal clearance above and below it.
+// Measure the actual text styles so larger labels and system font scaling
+// increase preview height instead of overlapping the corner identity.
+@Composable
+internal fun previewTileMinHeight(
+    label: String,
+    textSizeSp: Int,
+    textWeight: String,
+    identity: String,
+    showViperIcon: Boolean,
+    cornerRadiusDp: Int,
+    borderWidthDp: Int,
+): Dp {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    val density = LocalDensity.current
+    val titleHeight = with(density) {
+        measurer.measure(
+            text = AnnotatedString(label.ifEmpty { " " }),
+            style = style.copy(
+                fontSize = textSizeSp.sp,
+                fontWeight = if (textWeight == "bold") FontWeight.Bold else FontWeight.Normal,
+                lineHeight = (textSizeSp * 1.25f).sp,
+            ),
+            softWrap = false,
+            maxLines = 1,
+        ).size.height.toDp()
+    }
+    val identityClearance = if (identity.isBlank()) {
+        borderWidthDp.dp
+    } else {
+        val identityHeight = with(density) {
+            measurer.measure(
+                text = AnnotatedString(identity),
+                style = style.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                softWrap = false,
+                maxLines = 1,
+            ).size.height.toDp()
+        }
+        identityTopInsetDp(cornerRadiusDp, borderWidthDp).dp +
+            maxOf(identityHeight, if (showViperIcon) 10.dp else 0.dp) + 4.dp
+    }
+    return maxOf(
+        56.dp,
+        (cornerRadiusDp * 2).dp,
+        titleHeight + 8.dp + identityClearance * 2,
+    )
+}
+
 @Composable
 private fun PreviewPresetButton(
     id: Long,
     label: String,
     chosen: SnapshotStateList<Long>,
+    reorderable: Boolean,
     vertical: Boolean,
     gapDp: Int,
     textColor: Int,
@@ -144,11 +204,14 @@ private fun PreviewPresetButton(
     var dragging by remember { mutableStateOf(false) }
     val spacingPx = with(LocalDensity.current) { gapDp.dp.toPx() }
     val view = LocalView.current
+    val minHeight = previewTileMinHeight(
+        label, textSizeSp, textWeight, identity, showViperIcon, cornerRadiusDp, borderWidthDp,
+    )
 
     Box(
         modifier =
             modifier
-                .heightIn(min = 56.dp)
+                .heightIn(min = minHeight)
                 .onSizeChanged {
                     dimensionPx = if (vertical) it.height else it.width
                 }.zIndex(if (dragging) 1f else 0f)
@@ -156,7 +219,7 @@ private fun PreviewPresetButton(
                     if (dragging) {
                         if (vertical) translationY = dragPx else translationX = dragPx
                     }
-                }.pointerInput(id, vertical, gapDp) {
+                }.then(if (reorderable) Modifier.pointerInput(id, vertical, gapDp) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             dragging = true
@@ -190,11 +253,11 @@ private fun PreviewPresetButton(
                             }
                         },
                     )
-                }.border(
+                } else Modifier).then(if (borderWidthDp > 0) Modifier.border(
                     borderWidthDp.dp,
                     Color(borderColor),
                     RoundedCornerShape(cornerRadiusDp.dp),
-                ),
+                ) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -208,6 +271,7 @@ private fun PreviewPresetButton(
             modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
             color = Color(textColor),
             fontSize = textSizeSp.sp,
+            lineHeight = (textSizeSp * 1.25f).sp,
             fontWeight = when (textWeight) {
                 "bold" -> FontWeight.Bold
                 else -> FontWeight.Normal
@@ -217,7 +281,11 @@ private fun PreviewPresetButton(
         )
         if (identity.isNotBlank()) {
             Row(
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 2.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(
+                     start = identityStartInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                     top = identityTopInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                     end = identityStartInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                 ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -233,6 +301,7 @@ private fun PreviewPresetButton(
                     identity,
                     color = Color(textColor),
                     fontSize = 9.sp,
+                    lineHeight = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

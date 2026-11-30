@@ -1,5 +1,7 @@
 package com.llsl.viper4android.widget
 
+import androidx.compose.ui.res.stringResource
+import com.llsl.viper4android.R
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,14 +80,14 @@ fun WidgetColorMatrix(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(0.9f))
-            Text("Inactive", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+            Text(stringResource(R.string.preset_widget_inactive), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Text("Active", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+            Text(stringResource(R.string.preset_widget_active), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
-        WidgetColorRow("Background", inactiveBackground, activeBackground, "Widget", "Active", onPick)
-        WidgetColorRow("Text", inactiveText, activeText, "Text", "Active text", onPick)
-        WidgetColorRow("Border", inactiveBorder, activeBorder, "Border", "Active border", onPick)
+        WidgetColorRow(stringResource(R.string.preset_widget_background), inactiveBackground, activeBackground, "Widget", "Active", onPick)
+        WidgetColorRow(stringResource(R.string.preset_widget_text), inactiveText, activeText, "Text", "Active text", onPick)
+        WidgetColorRow(stringResource(R.string.preset_widget_border), inactiveBorder, activeBorder, "Border", "Active border", onPick)
     }
 }
 
@@ -104,20 +106,21 @@ private fun WidgetColorRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, modifier = Modifier.weight(0.9f), style = MaterialTheme.typography.bodyMedium)
-        WidgetColorCell(inactive, "$label inactive", Modifier.weight(1f)) { onPick(inactiveKey) }
-        WidgetColorCell(active, "$label active", Modifier.weight(1f)) { onPick(activeKey) }
+        WidgetColorCell(inactive, stringResource(R.string.preset_widget_label_inactive, label), Modifier.weight(1f)) { onPick(inactiveKey) }
+        WidgetColorCell(active, stringResource(R.string.preset_widget_label_active, label), Modifier.weight(1f)) { onPick(activeKey) }
     }
 }
 
 @Composable
 private fun WidgetColorCell(color: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
+    val description = stringResource(R.string.preset_widget_label_colour, label)
     Box(
         modifier = modifier
             .height(44.dp)
             .clip(shape)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "$label colour" }
+            .semantics { contentDescription = description }
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -172,7 +175,7 @@ fun WidgetPickerLivePreview(
     activeBackground: Int,
 ) {
     if (presetLabels.isEmpty()) {
-        Text("Select a preset to preview")
+        Text(stringResource(R.string.preset_widget_select_one_preview))
         return
     }
 
@@ -251,8 +254,11 @@ private fun WidgetPickerPreviewButton(
 ) {
     val foreground = if (active) activeText else inactiveText
     val background = if (active) activeBackground else inactiveBackground
+    val minHeight = previewTileMinHeight(
+        name, textSizeSp, textWeight, identity, showViperIcon, cornerRadiusDp, borderWidthDp,
+    )
     Box(
-        modifier.heightIn(min = 56.dp).border(
+        modifier.heightIn(min = minHeight).border(
             borderWidthDp.dp,
             Color(if (active) activeBorder else inactiveBorder),
             RoundedCornerShape(cornerRadiusDp.dp),
@@ -267,6 +273,7 @@ private fun WidgetPickerPreviewButton(
             name,
             modifier = Modifier.align(Alignment.Center).padding(vertical = 4.dp, horizontal = 4.dp),
             fontSize = textSizeSp.sp,
+            lineHeight = (textSizeSp * 1.25f).sp,
             fontWeight = if (textWeight == "bold") FontWeight.Bold else FontWeight.Normal,
             color = Color(foreground),
             maxLines = 1,
@@ -274,7 +281,11 @@ private fun WidgetPickerPreviewButton(
         )
         if (identity.isNotBlank()) {
             Row(
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 2.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(
+                     start = identityStartInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                     top = identityTopInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                     end = identityStartInsetDp(cornerRadiusDp, borderWidthDp).dp,
+                 ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -289,6 +300,7 @@ private fun WidgetPickerPreviewButton(
                 Text(
                     identity,
                     fontSize = 9.sp,
+                    lineHeight = 12.sp,
                     color = Color(foreground),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -352,15 +364,15 @@ fun PresetWidgetColorPicker(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$title colour") },
+        title = { Text(stringResource(R.string.preset_widget_label_colour, title)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Text("Live widget preview", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.preset_widget_live_widget_preview), style = MaterialTheme.typography.labelMedium)
                 preview(selected)
-                Text("Saturation / brightness", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.preset_widget_saturation_brightness), style = MaterialTheme.typography.labelMedium)
                 Canvas(
                     modifier = Modifier.fillMaxWidth().height(156.dp)
                         .clip(RoundedCornerShape(8.dp))
@@ -387,7 +399,7 @@ fun PresetWidgetColorPicker(
                     drawCircle(Color.Black, radius = 9.dp.toPx(), center = dot, style = Stroke(3.dp.toPx()))
                     drawCircle(Color.White, radius = 8.dp.toPx(), center = dot, style = Stroke(2.dp.toPx()))
                 }
-                Text("Hue: ${hue.roundToInt()}°", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.preset_widget_hue, hue.roundToInt()), style = MaterialTheme.typography.labelMedium)
                 Canvas(
                     modifier = Modifier.fillMaxWidth().height(30.dp)
                         .clip(RoundedCornerShape(8.dp))
@@ -414,7 +426,7 @@ fun PresetWidgetColorPicker(
                     drawLine(Color.Black, Offset(x, 0f), Offset(x, size.height), 5.dp.toPx())
                     drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                 }
-                Text("Opacity: ${(alpha * 100f / 255).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.preset_widget_opacity, (alpha * 100f / 255).roundToInt()), style = MaterialTheme.typography.labelMedium)
                 Slider(
                     value = alpha.toFloat(),
                     onValueChange = {
@@ -426,22 +438,32 @@ fun PresetWidgetColorPicker(
                 OutlinedTextField(
                     value = hex, onValueChange = ::setFromHex,
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("HEX (#RRGGBB or #AARRGGBB)") },
+                    label = { Text(stringResource(R.string.preset_widget_hex_label)) },
                     isError = parseHex(hex) == null,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(hex)) }, enabled = parseHex(hex) != null) {
-                        Text("Copy")
+                        Text(stringResource(R.string.preset_widget_copy))
                     }
                     TextButton(onClick = { clipboard.getText()?.text?.trim()?.let(::setFromHex) }) {
-                        Text("Paste")
+                        Text(stringResource(R.string.preset_widget_paste))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(selected) }, enabled = parseHex(hex) != null) { Text("Apply") }
+            TextButton(onClick = { onSelect(selected) }, enabled = parseHex(hex) != null) { Text(stringResource(R.string.preset_widget_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.preset_widget_cancel)) } },
     )
 }
+
+@Composable
+internal fun colorFieldTitle(key: String): String = stringResource(when (key) {
+    "Text" -> R.string.preset_widget_text
+    "Active text" -> R.string.preset_widget_active_text
+    "Widget" -> R.string.preset_widget_widget
+    "Active" -> R.string.preset_widget_active
+    "Border" -> R.string.preset_widget_border
+    else -> R.string.preset_widget_active_border
+})

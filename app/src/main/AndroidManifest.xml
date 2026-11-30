@@ -68,12 +68,12 @@
         <activity
             android:name=".widget.PresetWidgetConfigureActivity"
             android:exported="true"
-            android:label="ViPER preset widget" />
+            android:label="@string/preset_widget_editor_title" />
 
         <receiver
             android:name=".widget.PresetWidgetProvider"
             android:exported="false"
-            android:label="ViPER presets">
+            android:label="@string/preset_widget_launcher_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

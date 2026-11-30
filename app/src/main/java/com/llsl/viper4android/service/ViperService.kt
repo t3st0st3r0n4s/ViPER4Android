@@ -328,39 +328,51 @@ class ViperService : LifecycleService() {
             ACTION_WIDGET_PRESET -> {
                 val presetId = intent.getLongExtra(EXTRA_WIDGET_PRESET_ID, -1L)
                 lifecycleScope.launch {
-                    val preset = repository.getPresetById(presetId) ?: return@launch
-                    ensureConfigLoaded()
-                    val state =
-                        deserializeEffectPrefs(
-                            JSONObject(preset.settingsJson),
-                            loadEffectStateFromPrefs(repository),
+                    try {
+                        val preset = repository.getPresetById(presetId) ?: run {
+                            android.widget.Toast.makeText(this@ViperService, R.string.preset_widget_preset_apply_failed, android.widget.Toast.LENGTH_SHORT).show()
+                            PresetWidgetProvider.refreshAll(this@ViperService)
+                            return@launch
+                        }
+                        ensureConfigLoaded()
+                        val state =
+                            deserializeEffectPrefs(
+                                JSONObject(preset.settingsJson),
+                                loadEffectStateFromPrefs(repository),
+                            )
+                        saveEffectPrefs(repository, state)
+                        startAudioOutputMonitor()
+                        val device = audioOutputDetector?.activeDevice?.value
+                        if (device != null) {
+                            val previous = repository.getDeviceSettings(device.id)
+                            repository.saveDeviceSettings(
+                                DeviceSettings(
+                                    deviceId = device.id,
+                                    deviceName = previous?.deviceName ?: device.name,
+                                    isHeadphone = device.isHeadphone,
+                                    settingsJson = serializeEffectPrefs(state).toString(),
+                                ),
+                            )
+                        }
+                        stateProvider = null
+                        lastUiState = state
+                        bootMasterEnabled = state.masterEnable
+                        applyState(state, state.masterEnable)
+                        val deviceId = device?.id ?: currentServiceDeviceId
+                        ActivePresetSelection.selectDevice(this@ViperService, deviceId)
+                        ActivePresetSelection.setState(this@ViperService, deviceId, state)
+                        PresetWidgetProvider.refreshAll(this@ViperService)
+                        repository.setStringPreference(
+                            PresetWidgetSettings.CHANGE_REVISION,
+                            System.nanoTime().toString(),
                         )
-                    saveEffectPrefs(repository, state)
-                    startAudioOutputMonitor()
-                    val device = audioOutputDetector?.activeDevice?.value
-                    if (device != null) {
-                        val previous = repository.getDeviceSettings(device.id)
-                        repository.saveDeviceSettings(
-                            DeviceSettings(
-                                deviceId = device.id,
-                                deviceName = previous?.deviceName ?: device.name,
-                                isHeadphone = device.isHeadphone,
-                                settingsJson = serializeEffectPrefs(state).toString(),
-                            ),
-                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        FileLogger.i("Service", "Widget preset application failed: ${e.message}")
+                        android.widget.Toast.makeText(this@ViperService, R.string.preset_widget_preset_apply_failed, android.widget.Toast.LENGTH_SHORT).show()
+                        PresetWidgetProvider.refreshAll(this@ViperService)
                     }
-                    stateProvider = null
-                    lastUiState = state
-                    bootMasterEnabled = state.masterEnable
-                    applyState(state, state.masterEnable)
-                    val deviceId = device?.id ?: currentServiceDeviceId
-                    ActivePresetSelection.selectDevice(this@ViperService, deviceId)
-                    ActivePresetSelection.setState(this@ViperService, deviceId, state)
-                    PresetWidgetProvider.refreshAll(this@ViperService)
-                    repository.setStringPreference(
-                        PresetWidgetSettings.CHANGE_REVISION,
-                        System.nanoTime().toString(),
-                    )
                 }
             }
         }

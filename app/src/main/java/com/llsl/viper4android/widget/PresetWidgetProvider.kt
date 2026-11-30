@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.ActivePresetSelection
 import com.llsl.viper4android.data.model.Preset
@@ -61,7 +62,13 @@ class PresetWidgetProvider : AppWidgetProvider() {
             val presetId = intent.getLongExtra(EXTRA_PRESET_ID, -1L)
             val configured = PresetWidgetSettings.load(context, widgetId)
             if (presetId > 0 && configured?.presets?.any { it.id == presetId } == true) {
-                ViperService.applyWidgetPreset(context, presetId)
+                try {
+                    ViperService.applyWidgetPreset(context, presetId)
+                } catch (_: IllegalStateException) {
+                    Toast.makeText(context, R.string.preset_widget_preset_apply_failed, Toast.LENGTH_SHORT).show()
+                } catch (_: SecurityException) {
+                    Toast.makeText(context, R.string.preset_widget_preset_apply_failed, Toast.LENGTH_SHORT).show()
+                }
             }
             return
         }
@@ -187,8 +194,8 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 (heightDp - 2 * insetDp - (if (vertical) gapDp * (choices.size - 1) else 0)).coerceAtLeast(1)
             val buttonWidthDp = availableWidthDp.toFloat() / (if (vertical) 1 else choices.size)
             val buttonHeightDp = availableHeightDp.toFloat() / (if (vertical) choices.size else 1)
-            val radiusDp = (config?.cornerRadiusDp ?: 10).coerceIn(0, 32)
-            val borderDp = (config?.borderWidthDp ?: 1).coerceIn(0, 4)
+            val radiusDp = (config?.cornerRadiusDp ?: DEFAULT_CORNER_RADIUS_DP).coerceIn(0, 32)
+            val borderDp = (config?.borderWidthDp ?: DEFAULT_BORDER_WIDTH_DP).coerceIn(0, 4)
             val normalBackground = makePresetLayer(
                 density, buttonWidthDp, buttonHeightDp,
                 config?.widgetColor ?: DEFAULT_WIDGET_COLOR, radiusDp, borderDp, false,
@@ -211,10 +218,10 @@ class PresetWidgetProvider : AppWidgetProvider() {
                     if (vertical) R.layout.widget_preset_item_vertical
                     else R.layout.widget_preset_item_horizontal
                 val item = RemoteViews(context.packageName, itemLayout)
-                val presetName = preset?.name ?: "Missing preset"
+                val presetName = preset?.name ?: context.getString(R.string.preset_widget_missing_preset)
                 val styledName = SpannableString(presetName)
                 if (presetName.isNotEmpty()) {
-                    when (config?.presetTextWeight) {
+                    when (config?.presetTextWeight ?: DEFAULT_PRESET_TEXT_WEIGHT) {
                         "bold" -> styledName.setSpan(
                             StyleSpan(Typeface.BOLD),
                             0, presetName.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -225,7 +232,7 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 item.setTextViewTextSize(
                     R.id.widget_preset_label,
                     TypedValue.COMPLEX_UNIT_SP,
-                    (config?.presetTextSizeSp ?: 13).toFloat(),
+                    (config?.presetTextSizeSp ?: DEFAULT_PRESET_TEXT_SIZE_SP).toFloat(),
                 )
                 val labelColor =
                     if (active == choice.id) config?.activeTextColor ?: DEFAULT_TEXT_COLOR
@@ -246,12 +253,18 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 if (viperIdentity) {
                     item.setInt(R.id.widget_identity_icon, "setColorFilter", labelColor)
                 }
+                val identityStartPx = (identityStartInsetDp(radiusDp, borderDp) * density).roundToInt()
+                val identityTopPx = (identityTopInsetDp(radiusDp, borderDp) * density).roundToInt()
                 item.setViewPadding(
-                    R.id.widget_identity,
-                    ((if (viperIdentity) 18 else 6) * density).toInt(),
-                    (2 * density).toInt(),
+                    R.id.widget_identity_row,
+                    identityStartPx,
+                    identityTopPx,
+                    identityStartPx,
                     0,
-                    0,
+                )
+                item.setViewVisibility(
+                    R.id.widget_identity_row,
+                    if (identity.isBlank()) View.GONE else View.VISIBLE,
                 )
                 val selected = active == choice.id
                 item.setImageViewBitmap(

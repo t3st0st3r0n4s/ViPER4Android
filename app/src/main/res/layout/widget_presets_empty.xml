@@ -9,7 +9,7 @@
         android:layout_height="match_parent"
         android:background="@drawable/widget_preset_inactive"
         android:gravity="center"
-        android:text="Configure presets"
+        android:text="@string/preset_widget_widget_configure_presets"
         android:textColor="#FFFFFFFF"
         android:textSize="13sp" />
 </LinearLayout>

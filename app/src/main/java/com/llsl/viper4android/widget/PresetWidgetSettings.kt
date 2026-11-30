@@ -11,11 +11,11 @@ data class WidgetConfiguration(
     val orientation: String = "horizontal",
     val gapDp: Int = 4,
     val outerInsetDp: Int = 0,
-    val cornerRadiusDp: Int = 10,
-    val borderWidthDp: Int = 1,
+    val cornerRadiusDp: Int = DEFAULT_CORNER_RADIUS_DP,
+    val borderWidthDp: Int = DEFAULT_BORDER_WIDTH_DP,
     val textColor: Int = DEFAULT_TEXT_COLOR,
-    val presetTextSizeSp: Int = 13,
-    val presetTextWeight: String = "normal",
+    val presetTextSizeSp: Int = DEFAULT_PRESET_TEXT_SIZE_SP,
+    val presetTextWeight: String = DEFAULT_PRESET_TEXT_WEIGHT,
     val activeTextColor: Int = DEFAULT_TEXT_COLOR,
     val identityMode: String = "viper",
     val identityText: String = "",
@@ -25,11 +25,33 @@ data class WidgetConfiguration(
     val activeBorderColor: Int = DEFAULT_ACTIVE_BORDER_COLOR,
 )
 
+const val DEFAULT_CORNER_RADIUS_DP = 20
+const val DEFAULT_BORDER_WIDTH_DP = 3
+const val DEFAULT_PRESET_TEXT_SIZE_SP = 20
+const val DEFAULT_PRESET_TEXT_WEIGHT = "bold"
+
 const val DEFAULT_TEXT_COLOR: Int = -0x1
 const val DEFAULT_WIDGET_COLOR: Int = 0xFF30343D.toInt()
-const val DEFAULT_ACTIVE_COLOR: Int = 0xFF4068B7.toInt()
+const val DEFAULT_ACTIVE_COLOR: Int = 0xFF6100ED.toInt()
 const val DEFAULT_BORDER_COLOR: Int = 0xFF646B78.toInt()
-const val DEFAULT_ACTIVE_BORDER_COLOR: Int = 0xFF94B5FF.toInt()
+const val DEFAULT_ACTIVE_BORDER_COLOR: Int = 0xFFCFBCFF.toInt()
+
+// Keep the identity inside the inner rounded outline, not on the border.
+internal fun identityStartInsetDp(radiusDp: Int, borderDp: Int): Int =
+    maxOf(6, (radiusDp + 1) / 2, borderDp + 3)
+
+internal fun identityTopInsetDp(radiusDp: Int, borderDp: Int): Int {
+    val start = identityStartInsetDp(radiusDp, borderDp)
+    var top = maxOf(2, borderDp + 3)
+    val innerRadius = (radiusDp - borderDp).coerceAtLeast(0)
+    val dx = (radiusDp - start).coerceAtLeast(0)
+    while (top < radiusDp) {
+        val dy = radiusDp - top
+        if (dx * dx + dy * dy <= innerRadius * innerRadius) break
+        top++
+    }
+    return top
+}
 
 object PresetWidgetSettings {
     const val CHANGE_REVISION = "widget_preset_revision"
@@ -54,12 +76,12 @@ object PresetWidgetSettings {
                 orientation = json.optString("orientation", "horizontal"),
                 gapDp = json.optInt("gapDp", 4).coerceIn(0, 96),
                 outerInsetDp = json.optInt("outerInsetDp", 0).coerceIn(0, 64),
-                cornerRadiusDp = json.optInt("cornerRadiusDp", 10).coerceIn(0, 32),
-                borderWidthDp = json.optInt("borderWidthDp", 1).coerceIn(0, 4),
+                cornerRadiusDp = json.optInt("cornerRadiusDp", DEFAULT_CORNER_RADIUS_DP).coerceIn(0, 32),
+                borderWidthDp = json.optInt("borderWidthDp", DEFAULT_BORDER_WIDTH_DP).coerceIn(0, 4),
                 textColor = json.optInt("textColor", DEFAULT_TEXT_COLOR),
-                presetTextSizeSp = json.optInt("presetTextSizeSp", 13).coerceIn(10, 30),
-                presetTextWeight = json.optString("presetTextWeight", "normal")
-                    .takeIf { it in setOf("normal", "bold") } ?: "normal",
+                presetTextSizeSp = json.optInt("presetTextSizeSp", DEFAULT_PRESET_TEXT_SIZE_SP).coerceIn(10, 30),
+                presetTextWeight = json.optString("presetTextWeight", DEFAULT_PRESET_TEXT_WEIGHT)
+                    .takeIf { it in setOf("normal", "bold") } ?: DEFAULT_PRESET_TEXT_WEIGHT,
                 activeTextColor = json.optInt("activeTextColor", DEFAULT_TEXT_COLOR),
                 identityMode = json.optString("identityMode", "viper").takeIf { it in setOf("viper", "custom") } ?: "viper",
                 identityText = json.optString("identityText", "").take(18),
