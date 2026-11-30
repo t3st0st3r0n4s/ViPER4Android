@@ -1,0 +1,54 @@
+name: Preset API qualification
+
+on:
+  pull_request:
+    branches: [feature/preset-control-api]
+
+permissions:
+  contents: read
+
+jobs:
+  release-test-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install Android SDK 37.2
+        run: sdkmanager --channel=3 --install 'platforms;android-37.2' 'build-tools;37.0.0'
+      - name: Select API 37.2 minor SDK for CI
+        run: |
+          sed -i '/compileSdk = 37/a\    compileSdkMinor = 2' app/build.gradle.kts
+          grep -F 'compileSdkMinor = 2' app/build.gradle.kts
+      - name: Sign minified release test APK with ephemeral debug key
+        run: |
+          sed -i 's/signingConfigs.getByName("release") else null/signingConfigs.getByName("release") else signingConfigs.getByName("debug")/' app/build.gradle.kts
+          grep -F 'else signingConfigs.getByName("debug")' app/build.gradle.kts
+      - name: Build minified release-variant test APK
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+      - name: Report exact APK byte size
+        run: stat -c 'APK %n %s bytes' app/build/outputs/apk/release/*.apk
+      - name: Resolve application version
+        id: app_version
+        run: |
+          version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViPER4Android-${{ steps.app_version.outputs.version }}-preset-api-release-test
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - name: Build separately signed external API test client
+        run: bash qualification/build-api-client.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V4A-external-api-test-client
+          path: api-test-client/api-client.apk
+          if-no-files-found: error
