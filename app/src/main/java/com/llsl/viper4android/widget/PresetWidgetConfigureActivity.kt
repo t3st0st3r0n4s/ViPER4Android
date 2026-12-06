@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import com.llsl.viper4android.ui.components.mouseDragVerticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Badge
@@ -262,7 +262,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier.fillMaxWidth()
                                         .heightIn(max = previewMaxHeight)
-                                        .verticalScroll(rememberScrollState()),
+                                        .mouseDragVerticalScroll(rememberScrollState()),
                                 ) {
                                     PresetWidgetPreview(
                                         chosen = chosen,
@@ -295,7 +295,7 @@ class PresetWidgetConfigureActivity : ComponentActivity() {
 
                         Column(
                             modifier = Modifier.weight(1f).fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
+                                .mouseDragVerticalScroll(rememberScrollState())
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {

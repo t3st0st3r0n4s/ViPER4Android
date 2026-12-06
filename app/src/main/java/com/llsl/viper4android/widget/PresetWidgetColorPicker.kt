@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.llsl.viper4android.ui.components.mouseDragVerticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Icon
@@ -367,7 +367,7 @@ fun PresetWidgetColorPicker(
         title = { Text(stringResource(R.string.preset_widget_label_colour, title)) },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 470.dp).mouseDragVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Text(stringResource(R.string.preset_widget_live_widget_preview), style = MaterialTheme.typography.labelMedium)

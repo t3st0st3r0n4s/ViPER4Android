@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +43,7 @@ import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.InputDialog
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
+import com.llsl.viper4android.ui.components.mouseDragScroll
 import com.llsl.viper4android.ui.theme.status_active_green
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -221,7 +223,8 @@ private fun DeviceListView(
         }
 
     DialogCard {
-        LazyColumn {
+        val listState = rememberLazyListState()
+        LazyColumn(state = listState, modifier = Modifier.mouseDragScroll(listState)) {
             itemsIndexed(sorted, key = { _, device -> device.deviceId }) { index, device ->
                 DeviceNavRow(
                     device = device,
