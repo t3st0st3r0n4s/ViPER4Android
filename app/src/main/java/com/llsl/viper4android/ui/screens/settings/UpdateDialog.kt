@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.llsl.viper4android.ui.components.mouseDragVerticalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -102,7 +102,7 @@ fun UpdateDialog(
                                 Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = UiDimens.ReleaseNotesHeight)
-                                    .mouseDragVerticalScroll(rememberScrollState())
+                                    .verticalScroll(rememberScrollState())
                                     .padding(UiDimens.XLarge),
                         ) {
                             blocks.forEach { block ->

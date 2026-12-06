@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -386,7 +387,7 @@ fun EqEditDialog(
                 val bandLabels = BuiltinPresets.eqBandLabelsForCount(bandCount)
 
                 Column(
-                    modifier = Modifier.heightIn(max = UiDimens.EqBandListMaxHeight).mouseDragVerticalScroll(rememberScrollState()),
+                    modifier = Modifier.heightIn(max = UiDimens.EqBandListMaxHeight).verticalScroll(rememberScrollState()),
                 ) {
                     bandLabels.forEachIndexed { index, label ->
                         if (index < localBands.size) {

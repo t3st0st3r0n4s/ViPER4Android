@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import com.llsl.viper4android.ui.components.mouseDragVerticalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -76,7 +76,7 @@ fun SettingsDialog(
             }
         },
         text = {
-            Column(modifier = Modifier.mouseDragVerticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 DialogSectionLabel(label = stringResource(R.string.settings_general_section))
                 DialogCard {
                     ToggleRow(

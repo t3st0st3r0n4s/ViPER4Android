@@ -2,8 +2,7 @@ package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
 import android.widget.Toast
-import com.llsl.viper4android.ui.components.mouseDragHorizontalScroll
-import com.llsl.viper4android.ui.components.mouseDragScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -160,8 +159,7 @@ fun DebugLogDialog(
                                 Modifier
                                     .fillMaxWidth()
                                     .height(listHeight)
-                                    .padding(UiDimens.Large)
-                                    .mouseDragScroll(listState),
+                                    .padding(UiDimens.Large),
                         ) {
                             items(filteredEntries) { entry ->
                                 Text(
@@ -284,7 +282,7 @@ private fun FilterRow(content: @Composable () -> Unit) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .mouseDragHorizontalScroll(rememberScrollState())
+                .horizontalScroll(rememberScrollState())
                 .padding(bottom = UiDimens.XSmall),
         horizontalArrangement = Arrangement.spacedBy(UiDimens.XSmall),
     ) { content() }
